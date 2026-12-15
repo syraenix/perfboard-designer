@@ -696,15 +696,20 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     bodyOutline: rectangularOutline(-1.41, -1.91, 2.41, 1.91), iconFillsBody: true,
     pinLabelOffset: {dx: 0, dy: 0}
   },
-  {
-    // Same Sky SJ1-3523N stereo jack, opening to the right: sleeve pin nearest the opening,
-    // tip and ring 5 mm behind it and 5 mm to either side, formed to 2 holes.
-    id: "audio-jack-3-5mm", refPrefix: "J", category: "connectors", name: "Audio Jack (3.5 mm stereo, formed)", fallbackLabel: "AUX",
-    keywords: ["headphone", "trs", "aux", "line in", "line out", "3.5mm", "sj1-3523n"],
-    pinOffsets: [{dx: 0, dy: 0}, {dx: -2, dy: -2}, {dx: -2, dy: 2}], pinLabels: ["SLV", "TIP", "RNG"],
-    bodyOutline: rectangularOutline(-3.74, -2.36, 1.77, 2.36),
-    iconOffset: {dx: -0.985, dy: 0}, iconFillsBody: true, front: JACK_OPENING
-  },
+  // The mono TS variant keeps the sleeve anchor and tip of the formed stereo footprint.
+  ...(["stereo", "mono"] as const).map((kind): AdvancedComponentDefinition => {
+    const stereo = kind === "stereo";
+    return {
+      id: stereo ? "audio-jack-3-5mm" : "audio-jack-3-5mm-mono", refPrefix: "J", category: "connectors",
+      name: `Audio Jack (3.5 mm ${kind}, formed)`, fallbackLabel: "AUX", iconFile: "audio-jack-3-5mm.svg",
+      keywords: ["headphone", "aux", "line in", "line out", "3.5mm", ...(stereo ? ["trs", "sj1-3523n"] : ["ts", "unswitched"])],
+      // Same Sky SJ1-3523N geometry, opening right. The sleeve is nearest the opening.
+      pinOffsets: [{dx: 0, dy: 0}, {dx: -2, dy: -2}, ...(stereo ? [{dx: -2, dy: 2}] : [])],
+      pinLabels: stereo ? ["SLV", "TIP", "RNG"] : ["SLV", "TIP"],
+      bodyOutline: rectangularOutline(-3.74, -2.36, 1.77, 2.36),
+      iconOffset: {dx: -0.985, dy: 0}, iconFillsBody: true, front: JACK_OPENING
+    };
+  }),
   // JST XH (B2B-XH-A family): 2.5 mm pitch formed to 2.54 mm, in a housing 4.9 mm longer than
   // the pin row and 5.75 mm deep. The 5-pin one takes a 28BYJ-48 stepper's plug.
   ...[2, 3, 4, 5].map((count): AdvancedComponentDefinition => ({

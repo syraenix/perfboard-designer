@@ -125,6 +125,7 @@ export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, defini
     case "dht22": return buildDhtSensor(kit, definition, "#f1f2f0", 25, "DHT22");
     case "dht11": return buildDhtSensor(kit, definition, "#3d8fd1", 15.5, "DHT11");
     case "electret-mic": return buildElectretMic(kit, definition);
+    case "audio-jack-3-5mm-mono":
     case "audio-jack-3-5mm": return buildAudioJack(kit, definition);
     case "jst-xh-2":
     case "jst-xh-3":
