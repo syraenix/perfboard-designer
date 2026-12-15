@@ -123,10 +123,17 @@ function iconBox(painter: Painter, g: AdvancedGeometry, rect: Rect, quarterTurne
   return {w: side, h: side};
 }
 
+function drawSpreadLeads(painter: Painter, g: AdvancedGeometry) {
+  if (g.def.iconFile === "transistor.svg" && g.shaded.length) {
+    painter.line(g.pins, {paint: "#959da5", width: 5});
+  }
+}
+
 function drawBody(painter: Painter, g: AdvancedGeometry, rotation: number, look: PartLook) {
   const {def} = g;
   // Shaded (covered-but-unconnected) holes, drawn dimmer and underneath the real pin markers.
   for (const pin of g.shaded) painter.circle(pin.x, pin.y, PIN_MARKER_RADIUS, {fill: SHADED_PIN_COLOR});
+  drawSpreadLeads(painter, g);
   // Pin markers, drawn first so the body shape covers the inner ends of each pin.
   g.pins.forEach((pin, i) => {
     painter.circle(pin.x, pin.y, i === 0 ? PIN1_MARKER_RADIUS : PIN_MARKER_RADIUS, {fill: i === 0 ? PIN1_COLOR : PIN_COLOR});
@@ -190,6 +197,7 @@ function drawSymbol(painter: Painter, part: SavedAdvancedComponent, look: PartLo
     drawn = true;
   }
   if (!drawn) {
+    drawSpreadLeads(painter, g);
     // A pin block's tiles are its body: a box round them, no name in the way of its pins.
     if (g.def.perPinIcon) drawBox(painter, [], boundingRect(g.pins, PIN_TILE_HALF * GRID_PITCH_PX), paint);
     else drawBox(painter, g.outline, g.bodyRect, paint);

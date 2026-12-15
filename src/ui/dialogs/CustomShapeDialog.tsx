@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from "react";
 import type {AdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
 import {CATALOG_CATEGORIES, getCategoryPath} from "../../parts/catalog-categories";
-import {CUSTOM_PART_ID, CUSTOM_PART_SHAPES, customPartShape, CustomPartSpec, shapedPartSpec} from "../../parts/custom-parts";
+import {CUSTOM_PART_ID, CUSTOM_PART_SHAPES, customPartShape, CustomPartSpec, hasSpreadableLeads, LeadSpacing, leadSpacing, MAX_CUSTOM_PART_SIDE, shapedPartSpec} from "../../parts/custom-parts";
 import {CustomParts} from "../../features/custom-parts";
 import {drawCustomPartPreview} from "../../features/custom-part-preview";
 import {setActiveTool} from "../../features/active-tool";
@@ -41,6 +41,7 @@ export function CustomShapeDialog({editing, onBack, onClose}: {editing?: CustomP
   const [labels, setLabels] = useState(() => editing
     ? shape.pinOffsets.map((_, i) => editing.pins[i]?.label ?? "")
     : shapeLabels(shape));
+  const [spacing, setSpacing] = useState<LeadSpacing>(() => leadSpacing(editing?.pins ?? []));
   const [error, setError] = useState("");
   const nameInput = useRef<HTMLInputElement>(null);
   const refInput = useRef<HTMLInputElement>(null);
@@ -50,8 +51,8 @@ export function CustomShapeDialog({editing, onBack, onClose}: {editing?: CustomP
 
   // The part as it is now, for the preview and for saving.
   const spec = useMemo(
-    () => shapedPartSpec(shape, {name: name.trim() || shape.name, refPrefix: refPrefix.trim().toUpperCase(), labels}),
-    [shape, name, refPrefix, labels],
+    () => shapedPartSpec(shape, {name: name.trim() || shape.name, refPrefix: refPrefix.trim().toUpperCase(), labels, spacing}),
+    [shape, name, refPrefix, labels, spacing],
   );
   useEffect(() => {
     if (preview.current) drawCustomPartPreview(preview.current, spec);
@@ -63,6 +64,7 @@ export function CustomShapeDialog({editing, onBack, onClose}: {editing?: CustomP
     const next = customPartShape(id);
     if (!next) return;
     setShapeId(next.id);
+    setSpacing([1, 1]);
     if (next.pinOffsets.length !== labels.length) setLabels(shapeLabels(next));
     if (refPrefix.trim().toUpperCase() === shape.refPrefix) setRefPrefix(next.refPrefix);
     setError("");
@@ -140,6 +142,23 @@ export function CustomShapeDialog({editing, onBack, onClose}: {editing?: CustomP
             ))}
           </div>
         </div>
+        {hasSpreadableLeads(shape) && (
+          <div className="form-row">
+            {spacing.map((steps, i) => (
+              <div className="form-group" key={i}>
+                <label htmlFor={`leadGap${i}`}>Empty holes between pins {i + 1} and {i + 2}</label>
+                <select id={`leadGap${i}`} value={steps - 1} onChange={e => {
+                  const next: LeadSpacing = [...spacing];
+                  next[i] = Number(e.target.value) + 1;
+                  setSpacing(next);
+                }}>
+                  {Array.from({length: MAX_CUSTOM_PART_SIDE - spacing[1 - i] - 1}, (_, n) =>
+                    <option key={n} value={n}>{n}</option>)}
+                </select>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="custom-shape-preview">
           <canvas ref={preview} role="img" aria-label={`${spec.name} on the board`}/>
         </div>

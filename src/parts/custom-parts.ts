@@ -38,7 +38,7 @@ export interface CustomPartSpec {
   color?: string;
   // The built-in fixed-pin part whose package this is, by its id ("transistor" is a TO-92): its
   // pins' layout, body, artwork and 3D model, with this part's name, ref letters and pin names.
-  // `cols`, `rows` and the pins' holes are then the package's (shapedPartSpec), so a reader that
+  // TO-92 leads can spread along the row. The holes are stored explicitly so a reader that
   // doesn't know the shape still has the same pins, and draws it as a plain module.
   shape?: string;
 }
@@ -75,13 +75,38 @@ export function shapeHoles(shape: AdvancedComponentDefinition): {cols: number; r
   };
 }
 
-// A custom part with `shape`'s package and these pin names (in pin order; a blank one is drawn
-// with its number): its size and pins' holes are the package's.
+// Distances in grid steps. The middle leg stays directly under the TO-92 body.
+export type LeadSpacing = [number, number];
+
+export function hasSpreadableLeads(shape: AdvancedComponentDefinition): boolean {
+  return ["transistor", "lm35", "ds18b20", "regulator-78l05"].includes(shape.id);
+}
+
+export function leadSpacing(pins: readonly CustomPartPin[]): LeadSpacing {
+  if (pins.length !== 3 || pins.some(p => p.at[1] !== 0) || pins[0].at[0] !== 0) return [1, 1];
+  const middle = pins[1].at[0], end = pins[2].at[0];
+  return middle > 0 && end > middle && end < MAX_CUSTOM_PART_SIDE ? [middle, end - middle] : [1, 1];
+}
+
+function packageGeometry(shape: AdvancedComponentDefinition, spacing?: LeadSpacing): AdvancedComponentDefinition {
+  if (!spacing || !hasSpreadableLeads(shape)) return shape;
+  const [left, right] = spacing;
+  if (left === 1 && right === 1) return shape;
+  const end = left + right;
+  return {
+    ...shape,
+    pinOffsets: [0, left, end].map(dx => ({dx, dy: 0})),
+    shadedOffsets: Array.from({length: end - 1}, (_, i) => ({dx: i + 1, dy: 0})).filter(p => p.dx !== left),
+    iconOffset: {dx: left, dy: 0},
+    bodyOutline: shape.bodyOutline?.map(({dx, dy}) => ({dx: dx + left - 1, dy})),
+  };
+}
+
 export function shapedPartSpec(
   shape: AdvancedComponentDefinition,
-  fields: {id?: string; name: string; refPrefix?: string; labels: readonly string[]},
+  fields: {id?: string; name: string; refPrefix?: string; labels: readonly string[]; spacing?: LeadSpacing},
 ): CustomPartSpec {
-  const {cols, rows, pins} = shapeHoles(shape);
+  const {cols, rows, pins} = shapeHoles(packageGeometry(shape, fields.spacing));
   return {
     ...(fields.id ? {id: fields.id} : {}),
     name: fields.name,
@@ -111,7 +136,7 @@ export function customPartDefinition(spec: CustomPartSpec): AdvancedComponentDef
 // modelled as that package.
 function shapedDefinition(spec: CustomPartSpec, shape: AdvancedComponentDefinition): AdvancedComponentDefinition {
   return {
-    ...shape,
+    ...packageGeometry(shape, leadSpacing(spec.pins)),
     id: CUSTOM_PART_ID,
     name: spec.name,
     keywords: undefined,

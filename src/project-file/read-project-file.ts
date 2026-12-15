@@ -5,7 +5,7 @@ import {
 } from "./project-file";
 import {BoardRefs, refPrefixFor} from "./part-refs";
 import {
-  catalogDefinitionFor, CUSTOM_PART_ID, CustomPartPin, CustomPartSpec, customPartShape, MAX_CUSTOM_PART_SIDE, shapedPartSpec,
+  catalogDefinitionFor, CUSTOM_PART_ID, CustomPartPin, CustomPartSpec, customPartShape, hasSpreadableLeads, leadSpacing, MAX_CUSTOM_PART_SIDE, shapedPartSpec,
 } from "../parts/custom-parts";
 import {AdvancedComponentDefinition} from "../parts/advanced-component-definitions";
 import {advancedPinCount} from "../parts/part-geometry";
@@ -109,12 +109,19 @@ export function readCustomPart(value: unknown): CustomPartSpec | undefined {
   const refPrefix = typeof entry.refPrefix === "string" && REF_PREFIX.test(entry.refPrefix) ? entry.refPrefix.toUpperCase() : undefined;
   const id = text(entry.id)?.slice(0, 64);
   const name = text(entry.name)?.trim().slice(0, 60);
-  // A known package decides the size and the pins' holes; only the pins' names are read.
+  // Fixed packages supply their own holes. TO-92 parts can also store spread leads.
   const shapeId = text(entry.shape)?.trim().slice(0, 64);
   const shape = customPartShape(shapeId);
   if (shape) {
+    let spacing;
+    if (hasSpreadableLeads(shape) && Array.isArray(entry.pins) && entry.pins.length === 3) {
+      const pins = entry.pins.map(item => asEntry(item)?.at);
+      if (pins.every(at => Array.isArray(at) && at.length === 2 && at.every(Number.isInteger))) {
+        spacing = leadSpacing(pins.map(at => ({at: at as [number, number]})));
+      }
+    }
     const labels = Array.isArray(entry.pins) ? entry.pins.map(item => text(asEntry(item)?.label)?.trim().slice(0, MAX_LABEL_LENGTH) ?? "") : [];
-    return shapedPartSpec(shape, {...(id ? {id} : {}), name: name || shape.name, ...(refPrefix ? {refPrefix} : {}), labels});
+    return shapedPartSpec(shape, {...(id ? {id} : {}), name: name || shape.name, ...(refPrefix ? {refPrefix} : {}), labels, spacing});
   }
   const cols = wholeCount(entry.cols);
   const rows = wholeCount(entry.rows);
