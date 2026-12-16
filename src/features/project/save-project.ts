@@ -107,6 +107,7 @@ function circuit() {
   const description = DescriptionState.current;
   const schematic = SchematicState.current;
   return {
+    ...(RequirementsState.unusedPins.length ? {unusedPins: RequirementsState.unusedPins} : {}),
     ...(requirements ? {requirements} : {}),
     ...(description ? {description} : {}),
     ...(schematic ? {schematic} : {}),

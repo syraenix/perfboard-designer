@@ -712,7 +712,11 @@
               GND or 5V, a battery holder's + and −, and holes with a note such as +9V or GND: if
               your power comes in on a header or terminal block, give its holes a note so the check
               can see the rails. A part between two signals isn't judged.</li>
-            <li><strong>Not connected</strong> lists pins wired to nothing, the most common slip on a real board.</li>
+            <li><strong>Not connected</strong> lists pins wired to nothing. Choose <strong>Mark as unused</strong>
+              beside a pin you intend to leave free. Pins needed by a required net show <strong>Required</strong> instead.</li>
+            <li><strong>Unused pins</strong> lists pins you marked and those marked in the schematic or circuit plan.
+              Choose <strong>Restore</strong> to undo a board mark. Change schematic or plan marks at their source.
+              The editor warns you if an unused pin connects to another pin.</li>
             <li><strong>Connecting no pins</strong> lists wires that don't reach any part.</li>
           </ul>
           <div class="tip">

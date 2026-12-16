@@ -156,6 +156,9 @@ export function problemText(problem: BoardProblem, project: ProjectFile): Proble
         : "Both leads are on one net, so it does nothing. A wire likely ends in the wrong hole.",
       refs: [problem.ref],
     };
+  case "unused-connected":
+    return {title: `${pinId(problem.pin)} is marked unused but connected`,
+      detail: "Check the wiring or remove the unused mark.", refs: [problem.pin.ref]};
   case "loose-pins": {
     const one = problem.pins.length === 1;
     return {

@@ -26,6 +26,7 @@ export function loadProject(raw: unknown): {skipped: number} {
       if (match && !component.part) component.part = placedPartPlan(match);
     }
   }
+  RequirementsState.unusedPins = project.unusedPins ?? [];
   RequirementsState.current = project.requirements;
   DescriptionState.current = project.description;
   BuildState.plan = project.build;

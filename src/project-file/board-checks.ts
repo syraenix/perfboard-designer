@@ -1,3 +1,4 @@
+import {pinIntent} from "./unused-pins";
 import {GridPos} from "./grid";
 import {comparePins, computeNets, Net, Netlist, NetPin} from "./nets";
 import {ProjectFile} from "./project-file";
@@ -78,6 +79,7 @@ export type BoardProblem = {level: CheckLevel} & (
   | {kind: "wires-cross"; wire: number; under: number; at: [number, number]}
   // What the nets show.
   | ({kind: "part-shorted"} & ShortedPart)
+  | {kind: "unused-connected"; pin: NetPin; net: Net}
   | {kind: "loose-pins"; ref: string; pins: NetPin[]; stubs: number[]; chip: boolean}
   | {kind: "stray-wires"; wires: number[]; pin?: NetPin}
   | ({kind: "rails-shorted"} & ShortedRails)
@@ -171,6 +173,7 @@ export function problemPlaces(problem: BoardProblem, project: ProjectFile): {hol
   case "wires-cross":
     return {holes: [], wires: [problem.wire, problem.under]};
   case "part-shorted":
+  case "unused-connected":
   case "rails-shorted":
     return {holes: problem.net.holes, wires: problem.net.wires};
   case "loose-pins":
@@ -443,11 +446,21 @@ function checkWiresOverHoles({project, nets, problems}: Board) {
 // unconnected pins, as are a chip's no-connect pins. Returns the pins reported.
 function checkLoosePins({project, nets, problems}: Board): Set<NetPin> {
   const modules = new Set(project.placedIcs.filter(ic => isModulePart(ic.category, ic.name)).map(ic => ic.ref));
+  const intent = pinIntent(project);
+  for (const net of nets.nets) {
+    if (net.pins.length < 2) continue;
+    for (const pin of net.pins) {
+      const {source} = intent(pin);
+      // Active requirements validation already reports a connected plan pin.
+      if (source === "board" || (source === "plan" && !project.requirements?.validate))
+        problems.push({level: "warning", kind: "unused-connected", pin, net});
+    }
+  }
   const loose = nets.nets
     .filter(net => net.pins.length === 1)
     .map(net => net.pins[0])
     // In a cut hole is reported already; a no-connect pin is meant to be left alone.
-    .filter(pin => nets.netAt(pin.at) && (pin.kind === "standard-component"
+    .filter(pin => !intent(pin).unused && nets.netAt(pin.at) && (pin.kind === "standard-component"
       || pin.kind === "ic" && !modules.has(pin.ref) && !NO_CONNECT.test(pin.label ?? "")))
     .sort(comparePins);
   const byPart = new Map<string, NetPin[]>();

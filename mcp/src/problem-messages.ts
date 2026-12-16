@@ -86,6 +86,8 @@ export function problemMessage(problem: BoardProblem, project: ProjectFile, wire
       ? `${problem.ref}: both leads (${leads}) are on one strip with no cut between, so ${problem.ref} is shorted out and does nothing in the circuit. Add a cut between them (board.cuts) or turn it across the strips.`
       : `${problem.ref}: both leads (${leads}) are on one net, so ${problem.ref} is shorted out and does nothing in the circuit. A wire likely ends in the wrong hole: check the wires on that net.`;
   }
+  case "unused-connected":
+    return `${problem.pin.ref} pin ${problem.pin.pin} is marked unused but connected. Check the wiring or remove the unused mark.`;
   case "loose-pins": {
     const {ref, pins} = problem;
     const one = pins.length === 1;

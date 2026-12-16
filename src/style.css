@@ -1952,6 +1952,37 @@ svg.net-icon {
   user-select: none;
 }
 
+.nets-fold .pin-entry {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+}
+
+.pin-entry .pin-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.pin-mark,
+.pin-source {
+  font-size: 0.75rem;
+  color: var(--silk-dim);
+}
+
+.pin-mark {
+  padding: 3px 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.pin-mark:hover,
+.pin-mark:focus-visible {
+  color: var(--silk);
+  border-color: currentColor;
+}
+
 .nets-fold .net-pins {
   margin-top: 0.45rem;
 }

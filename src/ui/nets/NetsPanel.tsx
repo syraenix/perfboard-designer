@@ -1,6 +1,8 @@
 import {KeyboardEvent, ReactNode, useState} from "react";
 import {boardNets, pickedNet, toggleNetHighlight} from "../../features/board-nets";
 import {comparePins, isPowerNet, Net, pinId} from "../../project-file/nets";
+import {setPinUnused} from "../../features/required-nets";
+import {pinIntent} from "../../project-file/unused-pins";
 import {GridPos} from "../../project-file/grid";
 import type {ProjectFile} from "../../project-file/project-file";
 import {Icon, IconName} from "../components/Icon";
@@ -24,7 +26,7 @@ import {BoardProblems} from "./BoardProblems";
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const hole = ([c, r]: GridPos) => `${c},${r}`;
 
-type Fold = "unconnected" | "stray";
+type Fold = "unconnected" | "unused" | "stray";
 
 const VIEWS: {value: NetsView; label: string; title: string}[] = [
   {value: "short", label: "Short", title: "A chip per pin: \"D1.K\""},
@@ -43,11 +45,16 @@ export function NetsPanel() {
   const current = useEditor(boardNets);
   const picked = useEditor(pickedNet);
   const view = useStore(netsViewStore, state => state.view);
-  const [foldOpen, setFoldOpen] = useState<Record<Fold, boolean>>({unconnected: false, stray: false});
+  const [foldOpen, setFoldOpen] = useState<Record<Fold, boolean>>({unconnected: false, unused: false, stray: false});
 
   const nets = current?.nets ?? [];
   const connected = nets.filter(net => net.pins.length > 1);
-  const unconnected = nets.filter(net => net.pins.length === 1).sort((a, b) => comparePins(a.pins[0], b.pins[0]));
+  const intent = current && pinIntent(current.project);
+  const pins = intent ? nets.flatMap(net => net.pins.map(pin => ({net, pin, ...intent(pin)})))
+    .filter(item => item.unused || item.net.pins.length === 1)
+    .sort((a, b) => comparePins(a.pin, b.pin)) : [];
+  const unconnected = pins.filter(item => !item.unused);
+  const unused = pins.filter(item => item.unused);
   const stray = nets.filter(net => !net.pins.length);
   const strayWires = stray.reduce((n, net) => n + net.wires.length, 0);
   const wires = current?.project.wires ?? [];
@@ -60,9 +67,30 @@ export function NetsPanel() {
         setFoldOpen(state => state[name] === open ? state : {...state, [name]: open});
       }}>
       <summary>{summary}</summary>
-      <div className={view === "detailed" && name === "unconnected" ? "pin-rows" : "net-pins"}>{items}</div>
+      <div className={view === "detailed" && name !== "stray" ? "pin-rows" : "net-pins"}>{items}</div>
     </details>
   );
+
+  const pinFold = (name: "unconnected" | "unused", list: typeof pins, summary: string) =>
+    list.length > 0 && fold(name, summary, list.map(({pin, net, identity, source, unused}) => {
+      const part = parts.get(pin.ref);
+      const detailed = view === "detailed";
+      const action = unused ? "Restore" : "Mark as unused";
+      return (
+        <div className="pin-entry" key={pinId(pin)}>
+          <Pickable net={net} picked={picked} className={detailed ? "pin-row is-pickable" : "net-pin"} tag="span"
+            title={`${describePin(pin, part)}: click to show it on the board`}>
+            {detailed ? <PinRowContent pin={pin} part={part}/> : <PinChipContent pin={pin} part={part}/>}
+          </Pickable>
+          {source === "required" || source === "plan"
+            ? <span className="pin-source" title="Change this pin in the schematic or required connections">
+              {source === "required" ? "Required" : current?.project.schematic ? "Schematic" : "Plan"}
+            </span>
+            : <button type="button" className="pin-mark" aria-label={`${action} ${pinId(pin)}`}
+              onClick={() => setPinUnused(identity, !unused)}>{action}</button>}
+        </div>
+      );
+    }), list.some(item => item.net === picked && item.net.pins.length === 1));
 
   return (
     <div className="nets-panel">
@@ -82,16 +110,8 @@ export function NetsPanel() {
         {current && <RequirementsCard project={current.project} nets={nets}/>}
         {current && <BoardProblems problems={current.problems} project={current.project}/>}
         {current && <PolarityWarnings warnings={current.polarity} project={current.project}/>}
-        {unconnected.length > 0 && fold("unconnected", `${plural(unconnected.length, "pin")} not connected`,
-          unconnected.map(net => {
-            const pin = net.pins[0];
-            const part = parts.get(pin.ref);
-            return view === "detailed"
-              ? <Pickable key={pinId(pin)} net={net} picked={picked} className="pin-row is-pickable" tag="div"
-                title={`${describePin(pin, part)}: click to show it on the board`}><PinRowContent pin={pin} part={part}/></Pickable>
-              : <Pickable key={pinId(pin)} net={net} picked={picked} className="net-pin" tag="span"
-                title={`${describePin(pin, part)}: click to show it on the board`}><PinChipContent pin={pin} part={part}/></Pickable>;
-          }), unconnected.includes(picked as Net))}
+        {pinFold("unconnected", unconnected, `${plural(unconnected.length, "pin")} not connected`)}
+        {pinFold("unused", unused, `Unused pins (${unused.length})`)}
         {stray.length > 0 && fold("stray", `${plural(strayWires, "wire")} connecting no pins`,
           stray.map(net => {
             const {from, to} = wires[net.wires[0]];

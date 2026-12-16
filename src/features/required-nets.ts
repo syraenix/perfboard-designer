@@ -5,7 +5,7 @@ import {redrawCanvas} from "./draw-canvas";
 import {cancelPlacement, finishActiveTool} from "./select";
 import {boardSnapshot} from "./project/save-project";
 import {pickedPinsFor} from "./tools/required-net-tool";
-import {CircuitRequirements, createRequirements, forgetRequiredComponent} from "../project-file/requirements";
+import {CircuitRequirements, createRequirements, forgetRequiredComponent, RequiredPin, requiredPinKey} from "../project-file/requirements";
 import {HistoryState} from "../state/HistoryState";
 import {RequirementsState} from "../state/RequirementsState";
 import {SelectionState} from "../state/SelectionState";
@@ -21,6 +21,22 @@ function change(next: CircuitRequirements | undefined) {
   if (next === before) return;
   RequirementsState.current = next;
   HistoryState.record({type: "set", kind: "requirements", from: before, to: next});
+  redrawCanvas();
+}
+
+export function setPinUnused(pin: RequiredPin, unused: boolean) {
+  const key = requiredPinKey(pin);
+  const from = RequirementsState.unusedPins;
+  const to = from.filter(item => requiredPinKey(item) !== key);
+  if (unused) {
+    const plan = RequirementsState.current;
+    if (plan?.nets.some(net => net.pins.some(item => requiredPinKey(item) === key))
+      || plan?.unused.some(item => requiredPinKey(item) === key)) return;
+    to.push(pin);
+  }
+  if (from.length === to.length) return;
+  RequirementsState.unusedPins = to;
+  HistoryState.record({type: "set", kind: "unused-pins", from, to});
   redrawCanvas();
 }
 

@@ -371,6 +371,9 @@ function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
 
   const customIcs = r.list(data.customIcs, readCustomIc);
 
+  const unusedPins = r.list(data.unusedPins, ({componentId, pin}) =>
+    typeof componentId === "string" && componentId && typeof pin === "number" && Number.isSafeInteger(pin) && pin > 0
+      ? {componentId, pin} : undefined);
   let requirements;
   try {
     requirements = readRequirements(data.requirements, readRequiredPart);
@@ -384,6 +387,7 @@ function readGridFile(data: Entry, version: GridVersion): ReadProjectResult {
   const {schematic, skipped: schematicSkipped} = readSchematic(data.schematic, readRequiredPart);
   const result = r.result(board, {
     pads, wires, placedIcs, placedStandardComponents, placedAdvancedComponents, customIcs,
+    ...(unusedPins.length ? {unusedPins} : {}),
     ...(requirements ? {requirements} : {}), ...(description ? {description} : {}), ...(build ? {build} : {}),
     ...(schematic ? {schematic} : {}),
   });

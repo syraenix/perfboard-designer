@@ -1,7 +1,7 @@
 import {GridPos} from "./grid";
 import type {CustomPartSpec} from "../parts/custom-parts";
 import type {PinNames} from "../parts/pin-names";
-import type {CircuitRequirements} from "./requirements";
+import type {CircuitRequirements, RequiredPin} from "./requirements";
 import type {SavedSchematic} from "./schematic/schematic-file";
 import {hasOffBoardItems} from "./off-board";
 import type {BreadboardSize} from "./breadboard";
@@ -303,6 +303,8 @@ export interface SavedBreadboardLayout {
 }
 
 export interface ProjectFile {
+  // Manual unused pin marks shared by both layouts, independent of the circuit plan.
+  unusedPins?: RequiredPin[];
   requirements?: CircuitRequirements;
   // The circuit drawn as a schematic, when its maker drew one (version 15): symbols, wires, net
   // labels and power ports on a sheet of its own (schematic/schematic-file.ts). While there is one,

@@ -6,7 +6,7 @@ import type {RotationSnapshot} from "../features/part-rotation";
 import type {PlacedAdvancedComponent} from "../features/advanced-components/placed-advanced-component";
 import type {PinNames} from "../parts/pin-names";
 import type {BoardSetup} from "../state/BoardState";
-import type {CircuitRequirements} from "../project-file/requirements";
+import type {CircuitRequirements, RequiredPin} from "../project-file/requirements";
 import type {SavedBuildPlan, SavedHoleNames} from "../project-file/project-file";
 import type {SavedSchematic} from "../project-file/schematic/schematic-file";
 
@@ -24,6 +24,7 @@ export interface PartFacts {
 // from/to shape covers every kind of part.
 export type IChange =
   | {type: "set"; kind: "layout"; from: LayoutContents; to: LayoutContents}
+  | {type: "set"; kind: "unused-pins"; from: RequiredPin[]; to: RequiredPin[]}
   | {type: "set"; kind: "requirements"; from?: CircuitRequirements; to?: CircuitRequirements}
   | {type: "set"; kind: "description"; from?: string; to?: string}
   // The board's own build order (build-plan.ts); absent: the automatic order.

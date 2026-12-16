@@ -44,6 +44,10 @@ function applyChange(change: IChange, direction: "apply" | "revert") {
     fitToScreen(true);
     return;
   }
+  if (change.kind === "unused-pins") {
+    RequirementsState.unusedPins = direction === "apply" ? change.to : change.from;
+    return;
+  }
   if (change.kind === "requirements") {
     RequirementsState.current = direction === "apply" ? change.to : change.from;
     return;
