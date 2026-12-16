@@ -87,6 +87,7 @@ export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, defini
     case "ws2812d-f5": return buildRgbLed(kit, definition);
     case "crystal-hc49": return buildCrystal(kit, definition, part.value);
     case "ceramic-resonator": return buildCeramicResonator(kit, definition, part.value);
+    case "ldr-small":
     case "ldr": return buildLdr(kit, definition);
     case "thermistor": return buildThermistor(kit, definition);
     case "film-capacitor": return buildFilmCapacitor(kit, definition, part.value);

@@ -489,6 +489,13 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     pinLabelOffset: {dx: 0, dy: -1.3}, unit: "Ω", freeFormValue: true
   },
   {
+    id: "ldr-small", iconFile: "ldr.svg", refPrefix: "R", category: "passives.resistors", buildStage: "small", name: "Photoresistor (small, 2.54 mm)", fallbackLabel: "LDR", symbol: "photoresistor",
+    keywords: ["ldr", "light dependent resistor", "photocell", "sensor", "cds"],
+    pinOffsets: [{dx: 0, dy: 0}, {dx: 1, dy: 0}],
+    bodyOutline: rectangularOutline(-0.002, -0.502, 1.002, 0.502), iconFillsBody: true,
+    pinLabelOffset: {dx: 0, dy: -0.8}, unit: "Ω", freeFormValue: true
+  },
+  {
     id: "thermistor", refPrefix: "RT", category: "passives.resistors", name: "NTC Thermistor (NTCLE100E3, 2.54 mm)", fallbackLabel: "NTC", symbol: "thermistor",
     keywords: ["temperature", "sensor", "negative temperature coefficient", "thermal", "vishay"],
     pinOffsets: [{dx: 0, dy: 0}, {dx: 1, dy: 0}],

@@ -54,6 +54,7 @@ Parts named **formed** describe a planned lead arrangement after bending the pin
 | Quartz Crystal | Two pins formed to 5.08 mm spacing | HC-49/US low-profile can, about 11.4 × 4.65 mm. Its leads are 4.88 mm apart, so the grid footprint assumes they are spread slightly. The value is free text, such as `16MHz`. |
 | Ceramic Resonator | Three inline pins formed to 2.54 mm pitch | [Murata CSTLS](https://www.murata.com/en-global/products/timingdevice/ceralock) three-terminal resonator with built-in load capacitors; pins are `OUT`, `GND`, `IN`. Its original pitch is 2.5 mm. |
 | Photoresistor | Two pins formed to 5.08 mm spacing | Representative 5 mm CdS cell (e.g. Advanced Photonix PDV-P8103). Lead spacing varies by maker; the value is free text, such as `GL5528` or `10kΩ`. |
+| Photoresistor (small) | Two pins in adjacent holes, 2.54 mm apart | Generic CdS cell with a 2.55 mm diameter body and a free-text value. |
 | NTC Thermistor | Two adjacent holes, 2.54 mm pitch | Vishay NTCLE100E3 radial bead with 2.54 mm lead spacing. Uses the `RT` reference prefix. |
 | Film Capacitor | Two pins formed to 5.08 mm spacing | WIMA MKS 2 box capacitor, 7.2 × 2.5 mm body with 5.0 mm lead spacing. |
 | Fuse Holder | Two pins nine holes (22.86 mm) apart | [Schurter OGN 0031.8201](https://www.schurter.com/en/datasheet/OG__Holder__5x20) open holder for 5 × 20 mm fuses. Its 22.5 mm pin distance leaves each pin under 0.2 mm off a hole center. The 25 mm version (0031.8211) needs a different footprint. |
