@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 210" width="270" height="210" role="img" aria-label="Arduino Uno R3 on a grid adapter, USB left">
+  <defs>
+    <linearGradient id="silver" x2="0" y2="1">
+      <stop stop-color="#87959f"/><stop offset=".24" stop-color="#f7fafb"/><stop offset=".8" stop-color="#b6c3cc"/><stop offset="1" stop-color="#768490"/>
+    </linearGradient>
+    <pattern id="socket" width="10" height="10" x="5" y="5" patternUnits="userSpaceOnUse">
+      <rect width="10" height="10" fill="#202832"/><rect x="3" y="3" width="4" height="4" fill="#080e15" stroke="#c4ac73"/>
+    </pattern>
+    <pattern id="legs" width="10" height="5" patternUnits="userSpaceOnUse">
+      <rect width="4" height="5" fill="#cbd3d7"/>
+    </pattern>
+  </defs>
+  <path d="M4 1H252L260 9V38L269 47V161L259 171V206L256 209H4L1 206V4Z" fill="#087b88" stroke="#085962" stroke-width="2"/>
+  <g fill="#13242d" stroke="#d8c17b" stroke-width="2">
+    <circle cx="55" cy="10" r="6"/><circle cx="55" cy="200" r="6"/><circle cx="256" cy="30" r="6"/><circle cx="256" cy="140" r="6"/>
+  </g>
+  <path fill="url(#socket)" d="M65 5h100v10H65zM175 5h80v10h-80zM105 195h80v10h-80zM195 195h60v10h-60z"/>
+  <rect x="1" y="42" width="60" height="48" rx="3" fill="url(#silver)" stroke="#5f707c"/>
+  <path d="M7 43v46M39 53h10M39 78h10" stroke="#75828b" stroke-width="3"/>
+  <rect x="24" y="10" width="24" height="23" rx="3" fill="url(#silver)"/><circle cx="36" cy="21" r="7" fill="#bc3642"/>
+  <rect x="1" y="157" width="55" height="36" rx="3" fill="#151c26"/><path d="M11 158v34" stroke="#39414a" stroke-width="5"/>
+  <rect x="74" y="52" width="28" height="28" rx="2" fill="#20232c" transform="rotate(45 88 66)"/>
+  <rect x="76" y="90" width="25" height="9" rx="4" fill="url(#silver)"/>
+  <g fill="url(#silver)" stroke="#263442" stroke-width="3"><circle cx="67" cy="168" r="10"/><circle cx="91" cy="168" r="10"/></g>
+  <path fill="url(#legs)" d="M105 125h140v40H105z"/>
+  <rect x="104" y="130" width="142" height="30" rx="3" fill="#1a212b"/><circle cx="113" cy="153" r="2" fill="#525967"/>
+  <g fill="#edfafa" font-family="sans-serif" text-anchor="middle" font-weight="bold">
+    <text x="182" y="78" font-size="23">UNO R3</text>
+    <text x="182" y="95" font-size="9" letter-spacing="1">GRID ADAPTER</text>
+    <text x="175" y="149" font-size="10" fill="#a2adb5">ATmega328P</text>
+  </g>
+</svg>

@@ -868,6 +868,25 @@ export const ADVANCED_COMPONENT_DEFINITIONS: AdvancedComponentDefinition[] = [
     front: {side: "down", what: "transducers"}
   },
   {
+    // UNO R3 (Arduino A000066), USB left. The 0.160" D8–D7 gap needs an adapter:
+    // move the ten-pin block 0.040" left to put every contact on the 0.1" grid.
+    id: "arduino-uno-r3", refPrefix: "M", category: "modules.dev-boards", name: "Arduino Uno R3 (grid adapter)", fallbackLabel: "UNO R3",
+    keywords: ["uno", "rev3", "atmega328p", "avr", "a000066", "arduino uno r3"],
+    pinOffsets: [
+      ...inlinePins(10), ...inlinePins(8).map(({dx}) => ({dx: dx + 11, dy: 0})),
+      ...inlinePins(8).map(({dx}) => ({dx: dx + 4, dy: 19})),
+      ...inlinePins(6).map(({dx}) => ({dx: dx + 13, dy: 19})),
+    ],
+    pinLabels: [
+      "SCL", "SDA", "AREF", "GND", "D13", "D12", "D11", "D10", "D9", "D8",
+      "D7", "D6", "D5", "D4", "D3", "D2", "D1/TX", "D0/RX",
+      "NC", "IOREF", "RESET", "3.3V", "5V", "GND", "GND", "VIN",
+      "A0", "A1", "A2", "A3", "A4", "A5",
+    ],
+    pinLabelOffsets: [...Array(18).fill(LABEL_BELOW_PINS), ...Array(14).fill(LABEL_ABOVE_PINS)],
+    bodyColor: "#087b88", ...moduleBoard(-7, -1, 20, 20)
+  },
+  {
     // GY-521 breakout, about 21 × 16 mm, header along a long edge.
     id: "mpu6050-gy521", refPrefix: "M", category: "modules.sensors", name: "Accelerometer & Gyro (MPU6050, GY-521)", fallbackLabel: "6050",
     keywords: ["mpu6050", "gy-521", "imu", "gyroscope", "accelerometer", "i2c", "motion", "module"],
