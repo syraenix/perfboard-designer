@@ -1,3 +1,5 @@
+export {cornerHole, cornerName} from "../../src/project-file/mounting-holes";
+export {mountingChoices, boardMountings, DIP_MOUNTINGS} from "../../src/project-file/mounting";
 // Everything this server takes from the editor (../../src): its project file format, parts
 // definitions, the shared code that reads a board (pins, nets, wire crossings, share links), the
 // board renderer and the autorouter.
@@ -8,9 +10,12 @@
 export {GRID_PITCH_PX, type GridPos} from "../../src/project-file/grid";
 export {
   fileVersionFor, PROJECT_FILE_VERSION, type ProjectFile, type Rotation, type SavedAdvancedComponent, type SavedCustomIc, type SavedIc,
-  type SavedWire,
+  type SavedWire, type SolderedBoardType,
 } from "../../src/project-file/project-file";
+export {DEFAULT_PERFBOARD_GRID} from "../../src/project-file/board-size";
+export {BOARD_COLORS, BOARD_PRESETS, DEFAULT_APPEARANCES, readAppearance, type BoardAppearance} from "../../src/project-file/board-appearance";
 export {holesAlong, isSolderPath, solderPathHoles, wireLegs, wirePoints} from "../../src/project-file/wire-path";
+export {NEW_WIRE_WIDTH, WIRE_GAUGES} from "../../src/project-file/wire-gauge";
 export {ProjectFileError, readCustomPart, readProjectFile} from "../../src/project-file/read-project-file";
 export {BoardRefs, isValidRef, type PartKind} from "../../src/project-file/part-refs";
 export {isModuleCategory, isModulePart} from "../../src/parts/ic-package";
@@ -20,7 +25,7 @@ export {
 } from "../../src/project-file/nets";
 export {layoutProjectWires, type WireLayout} from "../../src/project-file/wire-crossings";
 export {type BoardProblem, checkBoard, type CheckLevel, problemPlaces} from "../../src/project-file/board-checks";
-export {MAX_DESCRIPTION_LENGTH, readDescription} from "../../src/project-file/description";
+export {descriptionHtml, MAX_DESCRIPTION_LENGTH, readDescription} from "../../src/project-file/description";
 export {
   decodeEmbeddedProject, makeHostedShareFragment, makeShareFragment, makeStoredShareFragment, MAX_SHARED_PROJECT_BYTES,
   readingPageUrl, readShareFragment, STORED_ID, STORED_PROJECTS_URL,
@@ -30,7 +35,8 @@ export {
 export {boardOverhang, renderBoardSvg} from "../../src/board-render";
 
 // The parts catalog, as the editor's Components panel lists it.
-export {COMPONENT_DEFINITIONS, type ComponentDefinition} from "../../src/parts/component-definitions";
+export {COMPONENT_DEFINITIONS, type ComponentDefinition, getComponentDefinition} from "../../src/parts/component-definitions";
+export {SMD_PACKAGES, smdPadsFit} from "../../src/parts/smd-packages";
 export {
   ADVANCED_COMPONENT_DEFINITIONS, type AdvancedComponentDefinition, type PartFront, type PartSide, type PinOffset,
 } from "../../src/parts/advanced-component-definitions";
@@ -53,6 +59,11 @@ export {
 // The autorouter, the same one the editor's Autoroute runs, and its settings.
 export {autoroute, type AutorouteResult, type NetRouteReason, type NetRouteReport, withAdditions} from "../../src/project-file/autoroute/autoroute";
 export {clearsCuts, connectionsLost, withoutWiring} from "../../src/project-file/autoroute/from-scratch";
+// The auto-placer, the same one the editor's Auto-place runs, and its settings.
+export {autoplace, type AutoplaceResult, type UnplacedReason} from "../../src/project-file/autoplace/autoplace";
+export {
+  type AutoplaceOptions, DEFAULT_AUTOPLACE_OPTIONS, PLACE_EFFORTS, PLACE_SPACINGS, type PlaceEffort, readAutoplaceOptions,
+} from "../../src/project-file/autoplace/options";
 export {
   type AutorouteOptions, DEFAULT_AUTOROUTE_OPTIONS, MAX_ROUTE_WIDTH, MIN_ROUTE_WIDTH, readAutorouteOptions, ROUTE_COLOR, ROUTE_COLORS,
   ROUTE_CROSSINGS, ROUTE_EFFORTS, ROUTE_LOOKS, ROUTE_WIRE_KINDS,
@@ -63,7 +74,7 @@ export {
   partsToPlace, placedIds, requiredNetReports, type RequiredPart, type RequiredPin,
 } from "../../src/project-file/requirements";
 export {componentId} from "../../src/project-file/component-ids";
-export {placedPartPlan, requiredPartName, requiredPartPins} from "../../src/project-file/part-plans";
+export {placedPartPlan, planForLayout, requiredPartName, requiredPartPins} from "../../src/project-file/part-plans";
 // The schematic (format version 15): the circuit as it's drawn, optional, whose connections are the
 // project's requirements while it has one. Laid out from a list of parts and nets, or from the
 // board; read for what it connects and its problems; drawn as a picture.
@@ -91,7 +102,19 @@ export {
 } from "../../src/project-file/breadboard";
 export {resizedBreadboard} from "../../src/project-file/breadboard-size";
 export {
-  emptyBreadboard, LAYOUT_KINDS, type LayoutKind, layoutEntries, layoutProject, projectParts, withLayout, withTwinsInStep,
+  breadboardProject, emptyBreadboard, hasLayoutItems, initialLayout, LAYOUT_KINDS, type LayoutKind, layoutEntries, layoutProject, projectParts,
+  withLayout, withTwinsInStep,
 } from "../../src/project-file/layouts";
 export {hasHole} from "../../src/project-file/board-holes";
 export {placedEntries, type PlacedEntry} from "../../src/project-file/part-plans";
+
+// Build posts (src/build-posts/): the rules the editor and the site share, and what a post's page says of
+// its board.
+export * from "../../src/project-file/build-post";
+export * from "../../src/project-file/build-post-moderation";
+export {partMentions} from "../../src/project-file/part-mentions";
+export {billOfMaterials, groupPartList, partList} from "../../src/project-file/part-list";
+export {wireColorText, wireList, wireListNote, wireListSum, wireTotalLength} from "../../src/project-file/wire-list";
+export {supplyRails} from "../../src/project-file/rails";
+export {boardSizeMm} from "../../src/project-file/board-size";
+export {boardSizePx, type BoardView, makerMark, partIcons, solderJoints} from "../../src/board-render";

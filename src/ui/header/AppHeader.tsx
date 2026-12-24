@@ -2,6 +2,7 @@ import {Icon} from "../components/Icon";
 import {Menu, MenuBar, MenuCheckbox, MenuControl, MenuDivider, MenuItem, MenuLink} from "./Menu";
 import {ProjectNameButton} from "./ProjectNameButton";
 import {AccountButton} from "./AccountButton";
+import {AssistantButton} from "../assistant/Assistant";
 import {openDialog} from "../dialogs/dialog-store";
 import {openProjectsDialog} from "../dialogs/ProjectsDialog";
 import {DISCORD_INVITE_URL} from "../dialogs/DiscordInviteDialog";
@@ -13,6 +14,9 @@ import {open3dView} from "../../features/open-3d-view";
 import {saveProjectToFile} from "../../features/project/save-project";
 import {downloadAsImage, downloadAsSvg} from "../../features/project/save-image";
 import {importProjectFile} from "../../features/project/current-project";
+import {BUILDS_SITE} from "../../features/project/hosted-project";
+import {PUBLISHING} from "../../features/build-posts/build-posts";
+import {openPublishDialog} from "../posts/PublishDialog";
 import {open555Example} from "../../features/project/open-example";
 import {exportCustomParts, importCustomParts} from "../../features/project/custom-parts-library";
 import {hasConsentSettings, openConsentSettings} from "../lib/consent-settings";
@@ -72,6 +76,8 @@ export function AppHeader() {
               <MenuDivider/>
               <MenuItem onClick={saveProjectToFile}>Save Project to File...</MenuItem>
               <MenuItem onClick={() => openDialog({kind: "share"})}>Share Link...</MenuItem>
+              {PUBLISHING && <MenuItem onClick={() => openPublishDialog("menu")}>Publish Build...</MenuItem>}
+              {PUBLISHING && <MenuItem onClick={() => openDialog({kind: "my-builds"})}>My Builds...</MenuItem>}
               <MenuItem onClick={() => openDialog({kind: "description"})}>Description...</MenuItem>
               <MenuDivider/>
               <MenuItem onClick={() => void downloadAsImage()}>Download Image</MenuItem>
@@ -93,6 +99,7 @@ export function AppHeader() {
               <MenuLink href="../guide/">User Guide</MenuLink>
               <MenuLink href="../learn/">Layout &amp; Soldering Guides</MenuLink>
               <MenuLink href="../mcp-server/">Design with AI (MCP)</MenuLink>
+              {BUILDS_SITE && <MenuLink href={BUILDS_SITE}>Community Builds</MenuLink>}
               <MenuDivider/>
               <MenuLink href={DISCORD_INVITE_URL} onClick={() => reportUsage({name: "discord_join", opened_by: "help"})}>
                 Join the Discord
@@ -108,8 +115,9 @@ export function AppHeader() {
 
       <div className="header-actions">
         <WorkspaceSwitch/>
+        {!!__PERFBOARD_AI_URL__ && <AssistantButton/>}
         <DescriptionButton/>
-        <button className="btn btn-quiet" title="Copy a link that opens a copy of this board" onClick={() => openDialog({kind: "share"})}>
+        <button className="btn btn-quiet" title="Share this board" onClick={() => openDialog({kind: "share"})}>
           <Icon name="link"/><span className="btn-label">Share</span>
         </button>
         <Board3dButton/>
@@ -198,7 +206,7 @@ function ViewMenu({control}: {control: MenuControl}) {
       <MenuItem onClick={() => void open3dView()}>3D Viewer (Full Window)</MenuItem>
       <BuildModeMenuItem/>
       <MenuDivider/>
-      <MenuCheckbox id="toggleSidebarBtn" checked={sidebars.tools} onClick={() => toggleSidebar("tools")}>Tools Sidebar</MenuCheckbox>
+      <MenuCheckbox id="toggleSidebarBtn" checked={sidebars.tools} onClick={() => toggleSidebar("tools")}>Pin Tools Sidebar</MenuCheckbox>
       <MenuCheckbox id="toggleShortcutsBtn" checked={sidebars.nets} onClick={() => toggleSidebar("nets")}>Nets &amp; Shortcuts</MenuCheckbox>
     </Menu>
   );

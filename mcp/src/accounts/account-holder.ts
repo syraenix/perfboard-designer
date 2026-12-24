@@ -10,8 +10,10 @@ import type {ConsentSource, EmailConsent, UnsubscribeAction} from "./email-conse
 // is banned, and whether it agreed to be emailed (email-consent.ts). Every call but a shared project's reading takes the session's `iat`, so a session made
 // before the account ended its sessions (or was banned) gets nowhere.
 
-// Far beyond anyone's real use: a busy board is under 100 kB.
-export const MAX_ACCOUNT_PROJECTS = 300;
+// Beyond anyone's real use (in December 2026 the most in one account was 115, the next 79, most
+// under 10), so it only stops an account being filled without end: a busy board is under 100 kB.
+// Only a new project is refused, so an account holding more than this keeps them all.
+export const MAX_ACCOUNT_PROJECTS = 150;
 export const MAX_ACCOUNT_BYTES = 50_000_000;
 // How often the users list (UserIndex) hears how much an account holds and when it was last used,
 // besides when it signs in, gains or loses a project, or shares one or stops.
@@ -41,7 +43,11 @@ export type PutOutcome =
   | {kind: "saved"; revision: number}
   // Saved meanwhile from somewhere else: `current` is what the account holds now.
   | {kind: "conflict"; current: AccountProjectMeta}
-  | {kind: "full"; message: string};
+  | {kind: "full"; reason: FullReason; message: string};
+
+// Why a project wasn't saved though nothing was wrong with it: the account holds as many projects
+// as it may (only a new one is refused), or it's out of space. The editor keeps it in the browser.
+export type FullReason = "project-limit" | "storage-full";
 
 // Why a session gets nowhere: the account was banned, or its sessions were ended after it was made.
 // Thrown inside the Durable Object, it reaches the Worker as a plain Error with the same message
@@ -80,7 +86,11 @@ const toMeta = ({id, name, revision, updatedAt, shareKey}: ProjectRow): AccountP
 export class AccountHolder extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    ctx.storage.sql.exec(`
+    this.ensureProjectsTable();
+  }
+
+  private ensureProjectsTable() {
+    this.ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS projects (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, file TEXT NOT NULL, revision INTEGER NOT NULL,
         updatedAt INTEGER NOT NULL, shareKey TEXT UNIQUE
@@ -110,6 +120,18 @@ export class AccountHolder extends DurableObject<Env> {
     await this.report();
     const profile = await this.ctx.storage.get<AccountProfile>("profile");
     return profile && this.withEmails(profile);
+  }
+
+  // Private to this account lifetime. Deleting the account discards the association,
+  // even if the same Google identity creates a new account later.
+  async snapshotOwner(iat: number): Promise<string> {
+    await this.allow(iat);
+    if (!await this.ctx.storage.get("profile")) throw new AccountRefusal("signed-out");
+    const existing = await this.ctx.storage.get<string>("snapshotOwner");
+    if (existing) return existing;
+    const owner = crypto.randomUUID();
+    await this.ctx.storage.put("snapshotOwner", owner);
+    return owner;
   }
 
   private async withEmails(profile: AccountProfile): Promise<AccountView> {
@@ -164,8 +186,12 @@ export class AccountHolder extends DurableObject<Env> {
     ).toArray()[0];
     if (held && held.revision !== baseRevision) return {kind: "conflict", current: toMeta(held)};
     const {count, bytes} = this.usage();
-    if (!held && count >= MAX_ACCOUNT_PROJECTS) return {kind: "full", message: `An account holds up to ${MAX_ACCOUNT_PROJECTS} projects. Delete some first.`};
-    if (bytes - (held?.size ?? 0) + file.length > MAX_ACCOUNT_BYTES) return {kind: "full", message: "This account is full. Delete some projects first."};
+    if (!held && count >= MAX_ACCOUNT_PROJECTS) {
+      return {kind: "full", reason: "project-limit", message: `An account holds up to ${MAX_ACCOUNT_PROJECTS} projects. Delete one first.`};
+    }
+    if (bytes - (held?.size ?? 0) + file.length > MAX_ACCOUNT_BYTES) {
+      return {kind: "full", reason: "storage-full", message: "This account is full. Delete some projects first."};
+    }
     const revision = (held?.revision ?? 0) + 1;
     this.ctx.storage.sql.exec(
       `INSERT INTO projects (id, name, file, revision, updatedAt) VALUES (?, ?, ?, ?, ?)
@@ -231,6 +257,8 @@ export class AccountHolder extends DurableObject<Env> {
     const sub = (await this.ctx.storage.get<AccountProfile>("profile"))?.sub;
     await this.forgetLiveLinks("");
     await this.ctx.storage.deleteAll();
+    // deleteAll drops the schema even when this object stays warm for the next sign-in.
+    this.ensureProjectsTable();
     // Sessions still out there must not bring it back: it starts again only by signing in.
     await this.endSessions();
     if (sub) await userIndex(this.env).remove(sub);

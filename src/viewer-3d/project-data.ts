@@ -3,15 +3,14 @@
 // uses (src/project-file/), so the 3D board can show any project file on its own. Jumper wires are
 // laid out in mm by wire-stack.ts.
 
-import {GRID_PITCH_PX, GridPos, gridToPx} from "../project-file/grid";
+import {GridPos, gridToPx} from "../project-file/grid";
 import {
-  ProjectFile, SavedAdvancedComponent, SavedIc, SavedStandardComponent, SavedWire, StripDirection,
+  ProjectFile, SavedAdvancedComponent, SavedIc, SavedStandardComponent, SavedWire, SavedBoard,
 } from "../project-file/project-file";
 import {partList, PartListRow} from "../project-file/part-list";
 import {solderPathHoles, wirePoints} from "../project-file/wire-path";
 import type {CustomPartSpec} from "../parts/custom-parts";
 import type {PinNames} from "../parts/pin-names";
-import type {BreadboardSize} from "../project-file/breadboard";
 import {boardHoles} from "../project-file/board-holes";
 
 export type Rotation = 0 | 90 | 180 | 270;
@@ -21,12 +20,6 @@ export interface ViewerDot {
   y: number;
 }
 
-export type ViewerBoard =
-  | {type: "perfboard"}
-  | {type: "stripboard"; strips: StripDirection; cuts: {x: number; y: number}[]}
-  // A solderless breadboard (src/project-file/breadboard.ts): its holes are only where it has them.
-  | {type: "breadboard"; size: BreadboardSize};
-
 // A solder path on the copper side (SavedWire.kind "solder"): its route, and every hole it covers.
 export interface ViewerSolderPath {
   points: ViewerDot[];
@@ -34,6 +27,7 @@ export interface ViewerSolderPath {
 }
 
 export interface ViewerIc {
+  mounting?: SavedIc["mounting"];
   // What the part is called in an exported model: its ref, what it is and its value (partLabel).
   label: string;
   name: string;
@@ -59,6 +53,8 @@ export interface ViewerStandardPart {
 }
 
 export interface ViewerAdvancedPart {
+  upright?: true;
+  mounting?: SavedAdvancedComponent["mounting"];
   label: string;
   definitionId: string;
   // A user-made part's own definition (SavedAdvancedComponent.custom).
@@ -73,11 +69,9 @@ export interface ViewerAdvancedPart {
   cols: number;
 }
 
-// The board itself, in pixels: its size, type and holes.
+// The board type and its holes in pixels.
 export interface ViewerBoardLayout {
-  canvasWidth: number;
-  canvasHeight: number;
-  board: ViewerBoard;
+  board: SavedBoard;
   dots: ViewerDot[];
 }
 
@@ -92,13 +86,10 @@ export function partLabels(project: ProjectFile): Map<string, string> {
   return new Map(partList(project).map(row => [row.ref, partLabel(row)]));
 }
 
-/** The board's size, type and holes, in pixels. */
+/** The board type and its holes in pixels. */
 export function viewerBoard(project: Pick<ProjectFile, "board">): ViewerBoardLayout {
-  const {cols, rows} = project.board;
-  const board: ViewerBoard = project.board.type === "stripboard"
-    ? {type: "stripboard", strips: project.board.strips, cuts: project.board.cuts.map(px)}
-    : project.board.type === "breadboard" ? {type: "breadboard", size: project.board.size} : {type: "perfboard"};
-  return {canvasWidth: cols * GRID_PITCH_PX, canvasHeight: rows * GRID_PITCH_PX, board, dots: boardHoles(project.board).map(px)};
+  const {board} = project;
+  return {board, dots: boardHoles(project.board).map(px)};
 }
 
 /** A solder path's route and the holes it covers, in pixels. */
@@ -110,7 +101,7 @@ export function viewerIc(ic: SavedIc, label = ic.ref): ViewerIc {
   const {x: left, y: top} = px(ic.at);
   return {
     label,
-    name: ic.name,
+    name: ic.name, mounting: ic.mounting,
     // The chip body needs two pin columns to have any width.
     widthPin: Math.max(2, ic.widthPin),
     heightPin: ic.heightPin,
@@ -135,7 +126,7 @@ export function viewerAdvancedPart(part: SavedAdvancedComponent, label = part.re
   const anchor = px(part.at);
   return {
     label,
-    definitionId: part.definitionId, ...(part.custom ? {custom: part.custom} : {}),
+    definitionId: part.definitionId, mounting: part.mounting, upright: part.upright, ...(part.custom ? {custom: part.custom} : {}),
     ...(part.pinDescription ? {pinDescription: part.pinDescription} : {}),
     value: part.value, rotationAngle: part.rotation,
     anchorX: anchor.x, anchorY: anchor.y, rows: part.rows, cols: part.cols,

@@ -1,7 +1,8 @@
 import {Group, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry, Vector3} from "three";
 import {AdvancedComponentDefinition} from "../../parts/advanced-component-definitions";
 import {PITCH, paintedTexture, SceneKit, textPlane} from "../scene-kit";
-import {buildCustomModule, MODULE_BOARD_TOP} from "./custom-module";
+import {MODULE_BOARD_THICKNESS, uprightProfile} from "../../parts/part-geometry";
+import {buildModuleBoard, MODULE_BOARD_TOP, modulePost} from "./custom-module";
 import {addTopLabel, bodyBounds, cylinder} from "./part-geometry";
 
 // The catalog's breakout modules: a board on header pins, as a custom module is, with what makes
@@ -116,6 +117,56 @@ const oled = (): Mark[] => [
   box(0, 12.6, 7, 2.2, 0.15, "#c98a33"),
 ];
 
+// HanRun HR961160C, opening at -z. The plug latch goes between the LEDs above the contacts.
+function ethernetJack(): Mark[] {
+  return [
+    metal(0, -1.3, 16.1, 25.4, 0.4, 13.21), metal(0, -1.3, 16.1, 25.4, 0.4),
+    metal(0, 3.6, 15.6, 15.6, 12.81, 0.4), chip(0, -4.4, 15.6, 0.4, 12.81, 0.4),
+    chip(0, -9.3, 15.6, 9.4, 2, 0.4),
+    ...[-1, 1].flatMap(side => [
+      metal(side * 7.925, -1.3, 0.25, 25.4, 12.81, 0.4),
+      ...[3, 8.5].flatMap(y => [
+        box(side * 8.075, -9.5, 0.05, 7.5, 2.2, DARK_INK, y),
+        metal(side * 8.18, -10, 0.16, 6.6, 1.5, y + 0.35),
+      ]),
+      chip(side * 7, -9.25, 1.6, 9.3, 10.81, 2.4), chip(side * 4.3, -9.25, 3.8, 9.3, 2.4, 10.81),
+      box(side * 5.8, -13.95, 3, 0.1, 1.5, side > 0 ? "#65bc71" : "#efb344", 11.45),
+      box(side * 4.4, -10.7, 3.8, 5, 0.02, DARK_INK, 13.61), metal(side * 4.4, -11, 3, 4.6, 0.03, 13.63),
+    ]),
+    ...Array.from({length: 8}, (_, i) => box((i - 3.5) * 1.02, -8, 0.44, 6.8, 0.7, BRASS, 2.4)),
+    label(0, -2.6, 11, 3, "HanRun", 13.61, DARK_INK), label(0, 0, 10, 1.9, "HR961160C", 13.61, DARK_INK),
+  ];
+}
+
+// Printed shield label, with a stylised code in place of a device identifier.
+const paintSimLabel: Paint = (ctx, w, h) => {
+  ctx.scale(w / 316, h / 278);
+  ctx.fillStyle = "#f5f4ed";
+  ctx.fillRect(0, 0, 316, 278);
+  ctx.fillStyle = "#c63849";
+  ctx.fillRect(0, 0, 316, 12);
+  ctx.fillRect(0, 0, 99, 73);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 28px Arial";
+  ctx.fillText("SIM", 22, 53);
+  ctx.fillStyle = CHIP;
+  ctx.font = "bold 36px Arial";
+  ctx.fillText("SIM800L", 128, 55);
+  ctx.fillStyle = DARK_INK;
+  ctx.fillText("CE", 48, 173);
+  ctx.fillRect(19, 96, 268, 7);
+  ctx.fillRect(19, 112, 147, 7);
+  ctx.fillRect(19, 218, 119, 7);
+  ctx.fillRect(19, 234, 90, 7);
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = DARK_INK;
+  ctx.stroke(new Path2D("M184 132h32v32h-32Z M255 132h32v32h-32Z M184 204h32v32h-32Z M233 127v49h-50 M280 181h-26v23h-20v36h23v-17h26v17 M217 188h17"));
+};
+
+// Parts below the PCB use negative offsets from its top face.
+const underside = -MODULE_BOARD_THICKNESS;
+const SOCKET_OVERHANG: Record<string, number> = {"w5500-lite": 3, "microsd-mini": 2};
+
 const LOOKS: Record<string, Mark[]> = {
   "oled-ssd1306-i2c": oled(),
   "oled-ssd1306-spi": oled(),
@@ -160,9 +211,27 @@ const LOOKS: Record<string, Mark[]> = {
     label(0, 9.2, 9, 2.4, "HC-05"), chip(-3.8, 12.9, 2.4, 1.5, 1), metal(3.8, 12.9, 2.8, 2.4, 1.2),
   ],
   "gps-neo6m": [
-    ...holes(1.5, [-11, -16], [11, -16], [-11, 13.2], [11, 13.2]),
+    ...holes(1.5, [-10.6, -15.6], [10.6, -15.6], [-10.6, 13.2], [10.6, 13.2]),
     metal(0, -5.4, 12.6, 12.2, 2.4), label(0, -5.4, 9, 2.2, "NEO-6M", 2.4, DARK_INK), metal(-3, 4.7, 5, 3.2, 1.6),
     box(5.9, 4.4, 2.6, 2.6, 0.5, BRASS), can(5.9, 4.4, 0.8, 0.8, METAL, true, 0.5), label(0, 12.3, 7, 2.2, "GPS"),
+  ],
+  "sim800l-evb": [
+    ...holes(2, [-16.55, -10.55], [16.55, -10.55], [-16.55, 10.55]),
+    metal(-1.6, 4, 17.5, 15.6, 2.4), {kind: "screen", x: -1.6, z: 4, w: 16, d: 14, paint: paintSimLabel, on: 2.4},
+    label(-1.7, -6.7, 17, 2.7, "SIM800L EVB"),
+    metal(-6.5, -10.8, 3.3, 3.1, 0.5), can(-6.5, -10.8, 1.3, 1.1, BRASS, true, 0.5), can(-6.5, -10.8, 0.7, 0.1, "#f9efd6", false, 1.6),
+    box(-2.2, -11, 2.5, 1.3, 0.6, "#f3cf83"), box(1.6, -11, 2.5, 1.3, 0.6, "#a2e3be"),
+    chip(8, -9.7, 3, 4.6, 1.8), chip(11.8, -9.7, 3, 4.6, 1.8), chip(10.6, -0.3, 3.2, 3.2),
+    chip(-13.7, 1.6, 4.3, 7.8, 3.5), label(-13.7, 1.6, 3.9, 1.6, "1000", 3.5),
+    ...smd([-12.3, -6], [-12.3, -4.2], [9, -4.3], [12, -4.3], [9, 2.7], [12, 2.7], [12, 5], [12, 7]),
+    chip(-2.5, -5, 15, 16, 1.4, underside - 1.4), metal(-2.5, -5, 15.6, 16, 0.3, underside - 1.7),
+    ...[-10, 5].map(x => metal(x, -5, 0.6, 16, 1.4, underside - 1.4)),
+    ...[-10, -3].flatMap(z => [-7.5, -5, -2.5].map(x => can(x, z, 0.7, 0.05, HOLE, false, underside - 1.75))),
+  ],
+  "w5500-lite": [
+    ...ethernetJack(), label(0, 12.8, 13, 1.9, "W5500 Lite"),
+    {kind: "box", x: 0, z: 0, w: 7, d: 7, h: 1.2, color: CHIP, turn: Math.PI / 4, on: underside - 1.2},
+    metal(-6.1, 3.3, 2.5, 3.2, 0.9, underside - 0.9),
   ],
   "ds3231-module": [
     ...holes(1.5, [-9, -17], [9, -17]), can(0, -8.2, 7.8, 3.2, "#b7bec6", true), can(0, -8.2, 6, 0.06, "#dbe0e5", true, 3.2), label(0, -8.2, 8, 2.4, "CR2032", 3.28, DARK_INK),
@@ -170,10 +239,19 @@ const LOOKS: Record<string, Mark[]> = {
     ...smd([-7.4, 10], [-5.3, 10], [5.3, 10], [7.4, 10]), label(0, 13.2, 7, 2.2, "RTC"),
   ],
   "microsd-module": [
-    ...holes(1.3, [-10.4, -19.4], [10.4, -19.4], [-10.4, 13.2], [10.4, 13.2]),
+    ...holes(1.3, [-10.3, -19.3], [10.3, -19.3], [-10.3, 13.2], [10.3, 13.2]),
     metal(0, -11.6, 15.2, 17.2, 1.8), box(0, -12.6, 11.2, 10.6, 0.06, "#20242a", 1.8), label(0, -12.6, 8.5, 2.4, "microSD", 1.87),
     box(0, -4.6, 13.2, 2.6, 0.06, "#8b949e", 1.8), chip(-3, 3.9, 4.6, 2.8, 1.2), chip(4.6, 3.9, 3, 1.8, 1.1), ...smd([-3, 8.4], [1.5, 8.4], [5, 8.4]),
     label(0, 12.8, 12, 2.6, "SD CARD"),
+  ],
+  "microsd-mini": [
+    ...holes(1, [-7.15, 4.8], [7.15, 4.8]),
+    chip(0, -3.8, 12.2, 11.8, 1.4), metal(0, -3.9, 13, 12.2, 0.3, 1.4),
+    ...[-1, 1].map(side => metal(side * 6.3, -3.9, 0.4, 12.2, 1.4)),
+    chip(-2.2, -6.4, 6, 2.3, 0.05, 1.7), box(-2.4, -6.4, 5.6, 0.35, 0.07, BRASS, 1.75),
+    label(0, -1.8, 9, 2.5, "microSD", 1.7, DARK_INK),
+    ...Array.from({length: 8}, (_, i) => metal(-4.2 + i * 1.12, 2.4, 0.45, 2.4, 0.3)),
+    ...[-4.2, -1.45, 1.3, 4.05].flatMap(x => [metal(x, 4.9, 1.8, 0.8, 0.4), chip(x, 4.9, 1.1, 0.8, 0.12, 0.4)]),
   ],
   "lm2596-module": [
     ...electrolytic(-16, 0, 3.8, 7.5), ...electrolytic(16, 0, 3.8, 7.5), ...inductor(-5.7, -3.1, 8.6, 4),
@@ -202,7 +280,7 @@ const LOOKS: Record<string, Mark[]> = {
     metal(0, -10.5, 4, 2.8, 1.3), can(0, -10.5, 0.85, 0.4, "#2a2f36", false, 1.3), metal(0, 10.8, 3.4, 1.8, 0.9), ...smd([-2, 13.3], [0, 13.3], [2, 13.3]),
     ...Array.from({length: 6}, (_, i) => can((i - 2.5) * PITCH, -15.2, 0.6, 0.03, BRASS, true)), label(0, 6.6, 8, 1.9, "PRO MINI"),
   ],
-  "micro-usb-breakout": [metal(0, -4.7, 6.9, 5.3, 2.7), box(0, -7.4, 5.2, 0.12, 1.3, "#20242a", 0.7), ...holes(1.3, [-6, 0.1], [6, 0.1]), label(0, 2, 6, 2.2, "USB")],
+  "micro-usb-breakout": [metal(0, -4.7, 6.9, 5.3, 2.7), box(0, -7.4, 5.2, 0.12, 1.3, "#20242a", 0.7), ...holes(1.3, [-5.9, 0.1], [5.9, 0.1]), label(0, 2, 6, 2.2, "USB")],
   "pir-hc-sr501": [
     ...holes(1, [-14, 0], [14, 0]), box(0, 0, 24.2, 24.2, 3, "#ecece5"),
     {kind: "dome", x: 0, z: 0, r: 11.5, h: 11, color: "#f8f8f3", on: 3},
@@ -225,8 +303,8 @@ export function isBreakoutModule(id: string): boolean {
   return id in LOOKS;
 }
 
-export function buildBreakoutModule(kit: SceneKit, id: string, def: AdvancedComponentDefinition): Group {
-  const group = buildCustomModule(kit, def, "");
+export function buildBreakoutModule(kit: SceneKit, id: string, def: AdvancedComponentDefinition, wireLegs: boolean, upright = false): Group {
+  const {group, pcb} = buildModuleBoard(kit, def, "", wireLegs, SOCKET_OVERHANG[id], upright ? uprightProfile(def) : undefined);
   const bounds = bodyBounds(def);
   const at = (x: number, y: number, z: number) => new Vector3(bounds.centerX + x, MODULE_BOARD_TOP + y, bounds.centerZ + z);
   const materialFor = (color: string, isMetal = false) => kit.standard(`breakout:${color}:${isMetal}`, isMetal
@@ -237,38 +315,38 @@ export function buildBreakoutModule(kit: SceneKit, id: string, def: AdvancedComp
     if (mark.kind === "box") {
       const part = kit.box(mark.w, mark.h, mark.d, materialFor(mark.color, mark.metal), at(mark.x, on + mark.h / 2, mark.z));
       if (mark.turn) part.rotation.y = mark.turn;
-      group.add(part);
+      pcb.add(part);
     } else if (mark.kind === "can") {
-      group.add(cylinder(mark.r, mark.h, materialFor(mark.color, mark.metal), at(mark.x, on + mark.h / 2, mark.z)));
+      pcb.add(cylinder(mark.r, mark.h, materialFor(mark.color, mark.metal), at(mark.x, on + mark.h / 2, mark.z)));
     } else if (mark.kind === "screen") {
       const pixelsPerMm = 24;
       const texture = paintedTexture(mark.w * pixelsPerMm, mark.d * pixelsPerMm, mark.paint);
       const screen = new Mesh(new PlaneGeometry(mark.w, mark.d), new MeshStandardMaterial({map: texture, roughness: 0.3, emissive: "#ffffff", emissiveMap: texture, emissiveIntensity: 0.25}));
       screen.rotation.x = -Math.PI / 2;
       screen.position.copy(at(mark.x, on + 0.02, mark.z));
-      group.add(screen);
+      pcb.add(screen);
     } else if (mark.kind === "rod") {
       const rod = cylinder(mark.r, mark.length, materialFor(mark.color, mark.metal), at(mark.x + mark.length / 2, on, mark.z));
       rod.rotation.z = Math.PI / 2;
-      group.add(rod);
+      pcb.add(rod);
     } else if (mark.kind === "dome") {
       const material = kit.standard(`breakout-dome:${mark.color}`, {color: mark.color, roughness: 0.4, flatShading: true});
       const dome = new Mesh(new SphereGeometry(mark.r, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), material);
       dome.scale.y = mark.h / mark.r;
       dome.position.copy(at(mark.x, on, mark.z));
       dome.castShadow = true;
-      group.add(dome);
+      pcb.add(dome);
     } else if (mark.kind === "pill") {
       const material = materialFor(mark.color, mark.metal);
       const radius = mark.h / 2, straight = Math.max(0, mark.w - mark.h);
-      group.add(kit.box(straight, mark.h, mark.d, material, at(mark.x, on + radius, mark.z)));
+      pcb.add(kit.box(straight, mark.h, mark.d, material, at(mark.x, on + radius, mark.z)));
       for (const side of [-1, 1]) {
         const end = cylinder(radius, mark.d, material, at(mark.x + side * straight / 2, on + radius, mark.z));
         end.rotation.x = Math.PI / 2;
-        group.add(end);
+        pcb.add(end);
       }
     } else {
-      addTopLabel(group, mark.text, mark.w, mark.d, at(mark.x, on + 0.02, mark.z), mark.color ?? "#eef3f8");
+      addTopLabel(pcb, mark.text, mark.w, mark.d, at(mark.x, on + 0.02, mark.z), mark.color ?? "#eef3f8");
     }
   }
   return group;
@@ -276,7 +354,7 @@ export function buildBreakoutModule(kit: SceneKit, id: string, def: AdvancedComp
 
 // HC-SR04: its board stands on right-angle pins along the row, facing +z, with the two transducers
 // out of its front and the crystal between them.
-export function buildUltrasonicSensor(kit: SceneKit, def: AdvancedComponentDefinition): Group {
+export function buildUltrasonicSensor(kit: SceneKit, def: AdvancedComponentDefinition, wireLegs: boolean): Group {
   const group = new Group();
   const bounds = bodyBounds(def);
   const boardHeight = 20, boardThickness = 1.6, bottom = 2.5, z = 0.8;
@@ -284,13 +362,10 @@ export function buildUltrasonicSensor(kit: SceneKit, def: AdvancedComponentDefin
   const pcb = kit.standard("sr04-pcb", {color: def.bodyColor ?? "#1a4fa0", roughness: 0.45});
   const shell = kit.standard("sr04-can", {color: METAL, metalness: 1, roughness: 0.3});
   const mesh = kit.standard("sr04-mesh", {color: "#30353c", roughness: 0.85});
-  const gold = kit.standard("gold-pin", {color: "#e0b54a", metalness: 1, roughness: 0.28});
-  const plastic = kit.blackPlasticMaterial;
   group.add(kit.box(bounds.width, boardHeight, boardThickness, pcb, new Vector3(bounds.centerX, middle, z)));
   for (const offset of def.pinOffsets) {
     const x = offset.dx * PITCH;
-    group.add(kit.box(2.48, bottom, 2.48, plastic, new Vector3(x, bottom / 2, offset.dy * PITCH)));
-    group.add(kit.box(0.64, bottom + 3, 0.64, gold, new Vector3(x, (bottom + 3) / 2 - 1.5, offset.dy * PITCH)));
+    modulePost(kit, group, x, offset.dy * PITCH, wireLegs, bottom + 1.5);
   }
   for (const side of [-1, 1]) {
     const can3d = cylinder(8, 12, shell, new Vector3(bounds.centerX + side * 13, middle, z + 6.8));

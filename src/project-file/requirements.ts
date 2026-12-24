@@ -22,6 +22,7 @@ export type RequiredPart =
       kind: "advanced-component";
       definitionId: string;
       rotation?: Rotation;
+      upright?: true;
       // A pin block's (header pins') size; pins numbered row by row, as placed.
       rows?: number;
       cols?: number;
@@ -98,7 +99,8 @@ export function requiredComponents(project: Inventory): RequiredComponent[] {
   const ids = new Map(
     entries(project).map((part) => [part.ref, part.instanceId ?? part.ref])
   );
-  return partPins(project).map((part) => ({
+  // Mounting hardware belongs only to its physical layout.
+  return partPins(project).filter(part => part.pins.length).map((part) => ({
     id: ids.get(part.ref) as string,
     ref: part.ref,
     name: part.part,

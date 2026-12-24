@@ -1,22 +1,32 @@
 # Testing the editor with a coding agent
 
-There's no test suite here on purpose (see CLAUDE.md): changes are checked by using the editor in a
-real browser. This page is for a coding agent doing that: how to start the editor, put a known board
+Run `npm test` for the regression tests of the pure code (Auto-place, Autoroute, build posts). Check the
+editor in a real browser too. This page covers how to start the editor, put a known board
 on it, wait for it, drive it, and read back what it holds, without guessing from pixels.
 
-Keep any scripts you write for this outside the repo (in a temp folder): the repo takes no test
-tooling.
+Keep temporary browser scripts outside the repo. No extra test dependencies are needed.
 
 ## Start it
 
 ```bash
 npm run start                              # http://localhost:3000/app/ (/ is the landing page)
 npx vite --port 3020 --strictPort          # a second dev server beside the user's own
-PERFBOARD_PROJECTS_URL=off npm run start   # short links off: nothing reaches the public storage
+PERFBOARD_PROJECTS_URL=off npm run start   # snapshot links off: nothing reaches the public storage
 ```
 
-Short links against a local copy of the storage Worker: `cd mcp && npm run worker:dev` (it listens on
-http://localhost:8787), then `PERFBOARD_PROJECTS_URL=http://localhost:8787 npm run start`.
+For local snapshot reads, run `cd mcp && npm run worker:dev` and start the editor with
+`PERFBOARD_PROJECTS_URL=http://localhost:8787 npm run start`. Creation also needs accounts
+configured on both sides (see [accounts](accounts.md)). Check a guest can open a snapshot
+and copy a self-contained link, but only a signed-in session can POST a snapshot. Check that
+signing in from Share keeps the selected tab and target. On both MCP transports, verify that
+`make_share_link` with `store: true` or `storeAs` also returns a public snapshot without a session,
+and that omitting both makes no storage request.
+
+Publish the same board with the same requested id from two accounts and anonymously through
+MCP. Verify the three ids differ. Sign in as the creator in another browser. Cancel a deletion,
+then confirm it. Check the listing, JSON and previously viewed SVG and PNG links, including
+that the other two copies still open. Another user's DELETE must fail. Republishing must leave
+the deleted URL inactive. Check the public listing contains no owner data.
 
 A production build: `npm run build && npm run serve`. It has no `window.__perfboard` (below); the
 ready signal works in both.
@@ -51,7 +61,7 @@ The examples, as the editor reads them (nets join two or more pins, as the Nets 
 | `new-components-dip-chips.json` | perfboard 34×25 | 14 | 0 | 0 | 152 |
 | `new-components-displays-leds.json` | perfboard 37×23 | 9 | 0 | 0 | 76 |
 | `new-components-passives-sensors.json` | perfboard 33×18 | 13 | 0 | 0 | 40 |
-| `new-components-switches.json` | perfboard 30×19 | 10 | 0 | 0 | 59 |
+| `new-components-switches.json` | perfboard 30×19 | 11 | 0 | 0 | 61 |
 | `new-components-modules.json` | perfboard 96×67 | 33 | 0 | 0 | 224 |
 | `new-components-boards-chips.json` | perfboard 84×57 | 41 | 0 | 0 | 782 |
 | `new-components-audio.json` | perfboard 62×43 | 22 | 0 | 0 | 95 |
@@ -62,18 +72,46 @@ The examples, as the editor reads them (nets join two or more pins, as the Nets 
 | `stereo-tda2030a-amplifier.json` | perfboard 62×27 | 43 | 59 | 23 | 2 |
 | `lm386-amp-off-board.json` | perfboard 24×13, 12 holes round it | 19 | 27 | 12 | 2 |
 | `555-metronome-off-board.json` | perfboard 26×17, 12 holes round it | 22 | 32 | 13 | 4 |
-| `board-checks-perfboard.json` | perfboard 36×26, 4 holes round it | 33 | 23 | 24 | 10 |
+| `board-checks-perfboard.json` | perfboard 36×26, 4 holes round it | 37 | 23 | 27 | 10 |
 | `board-checks-stripboard.json` | stripboard 24×14 | 7 | 1 | 8 | 2 |
 
 The two `board-checks-*.json` boards are made of deliberate mistakes, one of each kind the board
 checks find (`src/project-file/board-checks.ts`): opened, the Nets panel shows 13 problems (5 of
-them errors), 3 notes under Worth a look, 1 part in backwards, 10 pins not connected and 1 wire
+them errors), 4 notes under Worth a look, 1 part in backwards, 10 pins not connected and 1 wire
 connecting no pins on the perfboard one, and 3 problems and 1 note on the stripboard one. The MCP
 server's `validate_project` reports the same, worded for agents.
 
 The perfboard blinker's nets: GND (C1.- C2.2 C3.- C4.1 D1.K J1.2 U1.1), VCC (C3.+ C4.2 D2.K R1.1
 U1.4 U1.8), TRIG/THRESH (C1.+ R2.2 U1.2 U1.6), CTRL (C2.1 U1.5), DISCH (R1.2 R2.1 U1.7), OUT
 (R3.1 U1.3), D1.A–R3.2 and D2.A–J1.1; the stripboard blinker has the same ones. If one of these numbers changes, something changed how boards are read or connected.
+
+### Board appearance regression checks
+
+- On each 555 example, save the values of `__perfboard.project()` and `__perfboard.nets()`.
+  Open **Setup → Board → Appearance**. Try a preset and cancel. Check the file is unchanged.
+  Apply a different finish. Only `board.appearance` should change. Compare nets and strip cuts,
+  undo once, redo and reload.
+- On a fresh project and the perfboard 555 example, check Green FR-4 is selected with tin on
+  both sides, round pads, white silkscreen, rounded corners, mounting holes and no edge pads.
+  Check the fresh grid is 24 × 18 on a 70 × 50 mm board and the example keeps
+  its saved grid. On the 5 × 7 cm preset, check all 18 × 24 pads remain usable.
+  Choose **Single** and **Square**. Only the underside should have square metal pads. Compare
+  Layout, Solder side, both 3D faces and a downloaded SVG. Switch to a custom 10 × 10 grid,
+  check the corner drills remain visible and undo the resize.
+- On a custom 32 × 22 perfboard, start with mounting holes and edge pads off. Check the
+  preview changes from 81.28 × 55.88 mm to 90.08 × 58.68 mm with edge pads alone and
+  92.28 × 60.68 mm with both. Apply, reload and verify all 704 grid holes remain.
+  Turn both off and check the outline returns to its initial size. On stripboard, only
+  the mounting option should be available. Check a pre-update custom file with a saved
+  but inactive mounting flag opens without added margins.
+- Create a new project with a custom color. Check the preview and the created board match.
+  Switch to the breadboard and back. The appearance belongs to the soldered board alone.
+
+- On an 18 × 24 board, pick a brass M3 spacer and click a corner drill. Drag a second
+  spacer from a grid hole to another corner in the angled 3D view. Check both faces,
+  undo, redo and reload. The two spacers should have `cornerMount: true` and no pins.
+  Check that an occupied drill refuses another spacer, the adjacent pads remain usable
+  and a resize to 14 × 20, then 32 × 22, moves the spacers with their corners.
 
 ### Schematic regression checks
 
@@ -110,6 +148,40 @@ check below, undoing the edits between checks.
   schematic. Draw from the board explicitly and compare the entire board before and after.
   When opening a file with different saved requirements, check an ordinary geometry edit
   preserves them until a source is chosen.
+
+### Auto-place checks
+
+Load a copy of `perfboard-555-blinker.json` with its parts, wires, pad notes and `breadboard`
+removed. Keep `schematic` and `requirements`. The empty board offers **Auto-place the 11 parts
+from the schematic**. With **Wire it too** on, expect 11 parts, all eight required nets wired
+and `requirements().status === "match"`. The summary's **Undo** takes off wiring and parts.
+Ctrl+Y twice puts both back. With **Wire it too** off, only the parts appear and the ratsnest
+shows what's left. Repeat on a half-size breadboard (U1 across the channel) and on a copy with
+the board changed to a 20×15 horizontal stripboard with no cuts.
+
+- **IC mounting.** In Auto-place settings select Direct solder. Save and place, then check
+  `project().placedIcs` for `mounting: "direct"` on U1. Undo the placement, reload and verify
+  the preference survives.
+  Restore Defaults and check that newly placed DIP chips use sockets. On breadboard the
+  mounting choice is hidden.
+- **Jumper clearance.** On a soldered board, draw a top jumper between the pin rows of U1.
+  Click the warning in Nets and check that it highlights U1 and that wire. Check both mounting
+  styles. A solder path or solder-side jumper there should leave the warning clear.
+- **Existing copper.** On a 10×4 horizontal stripboard put R1 from [0,0] to [0,3] and R2 from
+  [9,0] to [9,3]. Require both pairs of corresponding pins to stay connected. Plan R3 with both
+  pins unused. Auto-place R3 with wiring off. Rows 0 and 3 must stay intact. Repeat with board
+  dimensions and coordinates transposed and vertical strips.
+- **Dense packing.** On an empty 8×8 perfboard plan 16 resistors with no nets. Quick Auto-place
+  should fit all 16. Repeat with 24 on a 12×8 board. Shrink the board and check any leftovers
+  are reported. With space around the board, check that only leftovers go off it.
+- **Candidate validation.** Use the 555 copy on a 20×15 horizontal stripboard, keeping the original
+  pad notes this time. In the pure `autoplace()` call use Quick (`effort: "fast"`) and seed 32.
+  All 11 parts should survive checks, including U1, and all eight nets should route. Repeat with
+  a stationary clock and a running clock. Parts, cuts and routing estimates should agree.
+- **Routing repair.** Use the same circuit on a 10×10 perfboard without pad notes, default seed
+  and Thorough effort. Check all 11 parts fit, all eight nets route, and the reported connection
+  count matches the fast autorouter on the returned placement. Repeat with seed 2 to exercise
+  the fallback to the Quick result when the longer search misses connections.
 
 ### Breadboard checks
 
@@ -156,6 +228,18 @@ loading it. The empty breadboard should offer to place all 11 parts. Place U1 wi
   At 320, 360 and 390 CSS pixels, check Help, the project name and the three workspace labels.
   Fit a Full board, check column 63 is visible, then select a hole and use **Zoom**.
 
+### Header mounting sides
+
+- Place a male and a female header on a perfboard. Name pin 1, connect it, then choose
+  **Mounting → Solder side**. Check the holes, pin names and nets stay fixed through Undo,
+  Redo and reload. The body should be faint in Layout and visible from below in 2D and 3D.
+- Keep a second header on top. Check that the build guide puts the downward-facing header
+  in **Solder-side headers** and that the component list shows its side. A female header
+  holding a module must be unplugged before it can flip.
+- On both perfboard and stripboard, enable bottom jumpers and autoroute between two
+  downward-facing headers. Check that jumper ends use free holes. A manual jumper ending
+  directly at a downward-facing header should warn on either side.
+
 ### 3D wire junctions
 
 On an empty perfboard, load three normal jumpers from E14 to E10, E10 to E8 and E10 to J10.
@@ -188,7 +272,7 @@ At W26 the two horizontal ends should meet at the same height while the green wi
 | `hover()` | The hole under the pointer (`at`) and the readout along the board's foot (`text`). |
 | `tool()` | `"select"`, `"wire"`, `"solder"`, `"eraser"`, `"note"`, `"cut"`, `"required-net"` (picking a required net's pins), `"lead-length"` (Change Length moving a two-lead part's end), or the kind of part being placed. |
 | `view()` | `zoom`, `fit`, `solderSide`, `labels`, `style` (`"realistic"`, or `"circuit"` for the circuit view), `board3d` (the 3D board shows) and, on it, `camera` (`"angled"`, `"top"`, `"front"` or `"bottom"` while it's at a preset view). |
-| `build()` | Build mode: `on`, `editing` (the order being changed), `step` (the one showing, from 0) and `steps`, each with its `title`, `copperSide` and `items` (`key`, `name` such as `"R1"` or `"E8 to F8"`, `done`). |
+| `build()` | Build mode: `on`, `editing` (the order being changed), `step` (the one showing, from 0) and `steps`, each with its `title`, `copperSide` and `items` (`key`, `name` such as `"R1"` or `"E8 to F8"`, a wire's `length` such as `"cut 28 mm, strip 4 mm at each end"`, `done`). |
 | `dialog()` | The question or notice showing (`kind` `"text"`, `"confirm"` or `"notice"`, `title`, `message`), or `null`. |
 | `requirements()` | The required connections, or `null` without any: `status` (`"match"`, `"incomplete"`, `"mismatch"` or `"disabled"`), the `problems` listed above the nets, each net's `name`, `pins` (as the board names them, `"C1.+"`, `"U1.8 VCC"`) and whether it's `wired`, the parts still `toPlace` (by ref, in the To place list's order) and the one being `placing`. |
 | `workspace()` | Which side shows: `layout` (`"board"`, `"schematic"` or `"split"`, both side by side), `focus` (the side in front, which takes the keys) and `building`, the build the board's side shows (`"board"` or `"breadboard"`). `parts()`, `nets()`, `requirements()` and `describe()` read that build; `project()` is the whole file, its breadboard in `breadboard`. |
@@ -264,7 +348,47 @@ the middle button pans; the wheel zooms toward the pointer. It's remembered (loc
 `board_3d`), so a page reloaded with it on opens in 3D.
 
 Storage: `current-project` holds the open project's id, `project:<id>` its file,
-`project-meta:<id>` its name and `project-links:<id>` the short links made for it.
+`project-meta:<id>` its name, `project-links:<id>` the snapshot links made for it and
+`project-post:<id>` the build published from it.
+
+## Check published builds
+
+The builds site, publishing and the moderation page ([build posts](build-posts.md)) need the Worker and an
+account. Run both as "On your own computer" there says; everything stays in `mcp/.wrangler`.
+
+Google's sign-in button can't be driven, and its token can't be made up. Outside the repo, wrap the Worker
+in a throwaway entry with a sign-in of its own, with `mcp/wrangler.toml` copied beside it and `main`
+pointed at it:
+
+```ts
+import worker from "<repo>/mcp/dist/worker.js";
+import {makeSessionToken, sessionCookie} from "<repo>/mcp/src/accounts/session.ts";
+export * from "<repo>/mcp/dist/worker.js";   // the Durable Objects
+
+export default {
+  async fetch(request, env, ctx) {
+    const {pathname, searchParams} = new URL(request.url);
+    if (pathname !== "/__test/sign-in") return worker.fetch(request, env, ctx);
+    const [sub, email, name] = ["sub", "email", "name"].map(key => searchParams.get(key));
+    await env.ACCOUNTS.get(env.ACCOUNTS.idFromName(sub)).signIn({sub, email, name});
+    const token = await makeSessionToken(env.SESSION_SECRET, {sub, email});
+    return new Response(token, {headers: {"Set-Cookie": sessionCookie(request, token)}});
+  },
+};
+```
+
+Open `/__test/sign-in?sub=1&email=…&name=…` in the browser, then set localStorage `account_user` on the
+editor's page to `{"email": …, "name": …}`: the editor asks the server about nobody it doesn't remember.
+Worth checking after a change:
+
+- A guest, an author, another author and a maintainer each see and may do only what's theirs. Requests
+  without an allowed `Origin` are refused.
+- Publish with and without photos, without tags, with a title in letters an address can't spell, and with
+  markup in every field: it shows as text, and the page has one `<h1>`.
+- `noindex` on a waiting build and one by link only, 410 for one that's taken down or deleted, one canonical
+  address, valid JSON-LD, and the sitemap listing only what's live.
+- A build's page works without JavaScript, and its console has no Content-Security-Policy errors.
+- Pages are kept for 2 minutes, so a change made straight in the database shows only after that.
 
 ## Check a board with the MCP server
 
@@ -277,9 +401,10 @@ https://projects.perfboarddesigner.com/mcp; a local one is `cd mcp && npm run bu
 ## Pitfalls
 
 - The editor is at `/app/`, not `/`.
-- A first visit (a fresh browser profile) opens the demo video, a dialog over the editor
-  that takes the keyboard while it's open. Skip it by setting localStorage `demo_video_seen` to `"true"`
-  before the page loads (Playwright: `context.addInitScript`), or close it with Escape.
+- Direct visits with accounts enabled show the guest welcome card once and one reminder at
+  least 30 days later. Check `sign_in_welcome` in localStorage. A shared board or signed-in
+  session skips it. With accounts off the first visit opens the demo video unless
+  `demo_video_seen` is true. Close either with Escape.
 - Six minutes after the editor opens (any visit), the Discord invitation opens, another dialog, once
   nothing else is open. Set localStorage `discord_invite_seen` to `"true"` with `demo_video_seen` to skip it too.
 - An empty board shows a start card over its middle (`.empty-board-card`), which takes clicks there:

@@ -1,9 +1,8 @@
 # Share links
 
-A share link opens a board in Perfboard Designer for whoever clicks it. The whole project travels
-inside the link itself, so there's no account, no upload and no server. In the editor, use
-**🔗 Share** (or **File → Share Link...**) to make one. The same dialog can also make a **short
-link** to a copy of the board stored on Perfboard Designer's server (`p`, below).
+Anyone can open a shared board. In **Share**, sign in to create a **Live link** that follows
+saved edits or a **Snapshot link** to a fixed public copy. **Self-contained** embeds the whole
+board in the link and works without an account or upload.
 
 This page is the link format, written so that people and programs can make links too, including
 AI agents that design a board and hand the user a link to open it. The code is
@@ -37,7 +36,8 @@ description, its parts and its nets, with buttons that open a copy in the editor
 project PDF and show it in 3D. Part names in the description, and the parts and nets listed,
 light up on the picture. It takes every form of the fragment below. It keeps
 nothing and changes nothing: the receiver's projects stay as they are, and the link stays in the
-address bar. A `src` project is downloaded only once the reader agrees, as in the editor.
+address bar. A `src` project is downloaded only once the reader agrees, as in the editor. With `guide=1`
+as a parameter before the project's own, it opens on its build guide, to build the board step by step.
 
 ## Format
 
@@ -54,7 +54,7 @@ fragment holds `key=value` parameters joined with `&`, like a query string:
 | `z` | The project file, compressed (see below). This is what the editor makes. |
 | `json` | The project file as plain JSON, percent-encoded. Must be the **last** parameter. |
 | `src` | The `https://` address of a project file hosted somewhere else, percent-encoded. |
-| `p` | The id of a project stored on Perfboard Designer's server: a short link. |
+| `p` | The id of a project stored on Perfboard Designer's server: a snapshot link. |
 | `live` | The key of a project shared from someone's account: a live link. |
 
 Use exactly one of `z`, `json`, `src`, `p` and `live`. If several are present, `json` wins, then
@@ -121,12 +121,13 @@ https://perfboarddesigner.com/app/#src=https%3A%2F%2Fexample.com%2Fmy-board.json
   the file (CORS). Raw GitHub Gist and raw GitHub file addresses
   (`gist.githubusercontent.com`, `raw.githubusercontent.com`) do. A gist's normal page does not.
 - The user is asked before anything is downloaded, since fetching the file shows that site the
-  visit.
+  visit. The boards of published builds (`https://builds.perfboarddesigner.com/boards/<id>.json`,
+  [build posts](build-posts.md)) are Perfboard Designer's own, so they open without asking.
 - Without a `name`, the project is named after the file (`my-board.json` → "my-board").
 - There's no size limit to worry about here, so this suits large boards and programs that can
   publish files.
 
-### `p`: a stored project (short link)
+### `p`: a stored project (snapshot link)
 
 ```
 https://perfboarddesigner.com/app/#name=LED%20blinker&p=led-blinker
@@ -135,7 +136,7 @@ https://perfboarddesigner.com/app/#name=LED%20blinker&p=led-blinker
 - The project is stored on Perfboard Designer's own server, `https://projects.perfboarddesigner.com`
   (below), and the link names it by its id. It's fetched without asking, since it's the site's own.
 - Without a `name`, the project is named after its id.
-- A stored project never changes, and it's deleted after a year unopened. Anyone with the link
+- A snapshot stays fixed until its owner deletes it or it goes a year unopened. Anyone with the link
   can open it. Unlike the other forms, it needs the server: the Share dialog offers the full link
   beside it, which works without one.
 
@@ -149,27 +150,31 @@ https://perfboarddesigner.com/app/#name=LED%20blinker&live=k7qd3mrw9x2hfpzt
   ([accounts](accounts.md)). The key is random, and the project is fetched without asking from
   Perfboard Designer's own server: `https://projects.perfboarddesigner.com/live/<key>.json`
   (and `.svg` and `.png` for pictures of it).
-- Unlike a short link it follows the project: whoever opens it gets the board as it's saved now.
+- Unlike a snapshot link it follows the project: whoever opens it gets the board as it's saved now.
   It stops working (`404`) once the owner makes the project private, deletes it or their account.
 - Only Perfboard Designer makes these. Without a `name`, the project is called "Shared project".
 
 ### Stored projects
 
-`https://projects.perfboarddesigner.com` keeps projects for short links. Anyone can store one:
+`https://projects.perfboarddesigner.com` keeps projects for snapshot links. The editor requires sign-in to publish one.
 
 | Request | Answer |
 | --- | --- |
-| `POST /projects` with `{"project": {…}, "id": "led-blinker", "name": "LED blinker"}` (`id` and `name` optional) | `{id, link, file, image, png}`: the id it got, a short link, the file's address and its pictures' |
+| `POST /projects` with `{"project": {…}, "id": "led-blinker", "name": "LED blinker"}` (`id` and `name` optional) | `{id, link, file, image, png}`: the id it got, a snapshot link, the file's address and its pictures' |
 | `GET /<id>.json` | the project file |
 | `GET /<id>.png`, `GET /<id>.svg` | pictures of the board |
 
 - **Ids** are lowercase letters, digits and dashes, at most 40 characters, made from the wanted
   `id` or else the `name` (`"Mágneses kapcsoló!"` → `magneses-kapcsolo`). If another board has
   that id, a few characters of the board's SHA-256 are added (`led-blinker-08196a`); storing the
-  same board under the same id again gives the same id back. With neither, the id is the hash.
+  same board can reuse a link only under the same ownership. Deleted account-owned addresses
+  stay reserved. When the usual suffixes are taken, a random suffix is added.
 - Only valid project files are stored, as the editor reads them, up to 1 MB.
-- Every site may call it (CORS). There's no sign-in.
-- It's the [MCP server's](../mcp/README.md) Cloudflare Worker, which agents store through too.
+- The Worker checks the editor origin and account cookie on `POST /projects`. Reading files,
+  pictures and the listing at `GET /projects` is public. The creator can use the private
+  [account routes](accounts.md) to list and delete their snapshots.
+- The [MCP server](../mcp/README.md) allows anonymous snapshots through `make_share_link`
+  with `store: true` or `storeAs`. By default it creates a self-contained link only.
 
 ### Limits
 
@@ -239,8 +244,11 @@ editors open too. It's documented field by field in
   `"strips": "horizontal" | "vertical"` and `"cuts": [[col, row], ...]`.
 - `pads`: holes with a `note` (like `+9V` or `GND`), as `{"at": [c, r], "note": "+9V"}`. Purely
   a label: it doesn't connect anything.
-- `wires`: `{"from": [c, r], "to": [c, r]}`, with optional `color` (`"#rrggbb"`) and `width`. A
-  wire joins only its two end holes. With `"via": [[c, r], ...]` (version 4) it bends at those
+- `wires`: `{"from": [c, r], "to": [c, r]}`, with optional `color` (`"#rrggbb"`) and `width`.
+  The drawing width is in pixels. Use `2`, `2.5`, `3.2`, `4`, `5` or `7` for 30, 28, 26, 24, 22 or
+  20 AWG respectively. Omitted widths still mean 24 AWG on all boards. New breadboard wires
+  default to an explicit width of `5` (22 AWG). Other positive widths have no assigned gauge.
+  A wire joins only its two end holes. With `"via": [[c, r], ...]` (version 4) it bends at those
   holes on its way, in order; a bend joins nothing. With `"kind": "solder"` (version 5) it's a
   solder path instead: a trail of solder on the copper side, with no `color` or `width`, that
   joins every hole it runs over (ends, bends and the holes between) and any solder path it

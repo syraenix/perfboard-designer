@@ -1,15 +1,16 @@
 import {AccountState, AccountUser} from "../../state/AccountState";
 import {notifyEditorChanged} from "../editor-events";
 import {askConfirm, openQuestion, tell} from "../ask-dialog";
-import {reportUsage} from "../analytics";
+import {reportUsage, SignInSource} from "../analytics";
 import {deleteProjects} from "../project/current-project";
-import {linkNewProjectsTo, listStoredProjects, readSyncRecord, writeSyncRecord} from "../project/project-store";
+import {forgetShortLink} from "../project/short-links";
+import {linkNewProjectsTo, listStoredProjects, readShortLinks, readSyncRecord, writeSyncRecord} from "../project/project-store";
 import {
   ACCOUNTS, deleteAccountOnServer, fetchAccount, setEmailsOnServer, shareRemoteProject, signInWithCredential, signOutOnServer,
-  SignedOutError,
+  deleteSnapshotOnServer, fetchSnapshots, SignedOutError, storeSnapshot,
 } from "./account-api";
 import {EMAIL_CONSENT} from "./email-consent";
-import {allSent, linkedProjectIds, sendChangesNow, startSync, syncNow} from "./account-sync";
+import {accountFull, allSent, linkedProjectIds, sendChangesNow, startSync, syncNow} from "./account-sync";
 
 // Signing in with Google, an optional extra (docs/accounts.md): signed in, the projects in this
 // browser that are linked to the account are kept there too (account-sync.ts) and can be shared by
@@ -126,16 +127,16 @@ export function startAccount() {
 
 // With the credential Google's button handed over. Offers to keep the projects already in this
 // browser (and in no account) in the account too, then syncs. Throws with what went wrong.
-export async function signInWithGoogle(credential: string) {
+export async function signInWithGoogle(credential: string, source: SignInSource) {
   const user = await signInWithCredential(credential);
   setSignedIn(user);
-  reportUsage({name: "sign_in"});
+  reportUsage({name: "sign_in", sign_in_source: source});
   const unlinked = listStoredProjects().filter(project => !readSyncRecord(project.id));
   if (unlinked.length > 0) {
-    const plural = unlinked.length === 1 ? "the project" : `the ${unlinked.length} projects`;
-    const keep = await askConfirm(`Keep ${plural} in this browser in your account?`,
-      "They're saved in this browser only. In your account too, they open on any device you sign in on, and you can share them. You can also add them one by one later, from the Projects dialog.",
-      "Keep them in my account", false, "Not now");
+    const projects = unlinked.length === 1 ? "this project" : `these ${unlinked.length} projects`;
+    const keep = await askConfirm(`Sync ${projects} to your account?`,
+      "You can also add individual projects later from Projects.",
+      "Sync now", false, "Not now");
     if (keep) unlinked.forEach(project => writeSyncRecord(project.id, {account: user.email, revision: 0, changed: true}));
   }
   const synced = syncNow();
@@ -203,7 +204,7 @@ export async function deleteAccount() {
   const email = AccountState.user?.email;
   if (!email) return;
   if (!await askConfirm("Delete your account?",
-    "Your account and every project in it are deleted from Perfboard Designer's server for good, and its live links stop working. The projects in this browser stay here, saved in this browser only. This can't be undone.",
+    "Your account, synced projects, live links and published builds will be deleted. Local projects stay in this browser. Public snapshots stay online and you’ll lose access to delete them. Remove any you want to take down in My shared links first.",
     "Delete my account", true)) return;
   try {
     await deleteAccountOnServer();
@@ -216,15 +217,48 @@ export async function deleteAccount() {
   void tell("Your account is deleted", "Its projects are still in this browser, saved here only.");
 }
 
+// Asks the account for something as whoever is signed in. If it turns the session away, they're signed out here too.
+// Signed out already, throws `signInFirst`.
+export async function accountRequest<T>(action: () => Promise<T>, signInFirst: string): Promise<T> {
+  const account = AccountState.user;
+  if (!account || AccountState.status !== "signed-in") throw new Error(signInFirst);
+  try {
+    return await action();
+  } catch (err) {
+    if (err instanceof SignedOutError && account === AccountState.user) refused(err);
+    throw err;
+  }
+}
+
+const snapshotRequest = <T>(action: () => Promise<T>) => accountRequest(action, "Sign in to manage snapshot links.");
+export const createSnapshot = (...args: Parameters<typeof storeSnapshot>) => snapshotRequest(() => storeSnapshot(...args));
+export const listSnapshots = (cursor?: string) => snapshotRequest(() => fetchSnapshots(cursor));
+
+export async function deleteSnapshot(id: string) {
+  await snapshotRequest(() => deleteSnapshotOnServer(id));
+  // One snapshot may have been saved beside several copies of the board.
+  for (const project of listStoredProjects()) {
+    if (readShortLinks(project.id).some(link => link.id === id)) forgetShortLink(project.id, id);
+  }
+}
+
 // Shares a project of the account by a live link (anyone with it sees the board as it's saved, as
 // it changes) or makes it private again. Resolves with the live link's key (the link is
 // `#live=<key>`), or undefined.
 export async function shareProject(id: string, shared: boolean): Promise<string | undefined> {
   const email = AccountState.user?.email;
   if (!email || AccountState.status !== "signed-in") throw new Error("Sign in to share by a live link.");
-  if (readSyncRecord(id)?.account !== email) writeSyncRecord(id, {account: email, revision: 0, changed: true});
+  if (readSyncRecord(id)?.account !== email) {
+    if (accountFull()) {
+      throw new Error(`Your account holds up to ${AccountState.projectLimit} projects, so this one can't go there to be shared. Delete projects you no longer need first.`);
+    }
+    writeSyncRecord(id, {account: email, revision: 0, changed: true});
+  }
   await sendChangesNow();
-  if (AccountState.problem) throw new Error(AccountState.problem);
+  // Its latest changes didn't reach the account (a problem with another project doesn't matter).
+  if (AccountState.problem && readSyncRecord(id)?.changed) throw new Error(AccountState.problem);
+  // Not taken by the account after all (account-sync.ts's refuse() said why).
+  if (readSyncRecord(id)?.account !== email) throw new Error("Your account didn't take this project, so it can't be shared by a live link.");
   const {shareKey} = await shareRemoteProject(id, shared);
   const record = readSyncRecord(id);
   if (record) writeSyncRecord(id, {...record, shareKey});

@@ -73,6 +73,13 @@ function applyChange(change: IChange, direction: "apply" | "revert") {
     buildChanged();
     return;
   }
+  if (change.kind === "mounting") {
+    const settings = direction === "apply" ? change.to : change.from;
+    change.part.mounting = settings.mounting;
+    if (change.part.kind === "advanced-component") change.part.upright = settings.upright;
+    buildChanged();
+    return;
+  }
   if (change.kind === "pin-names") {
     const names = direction === "apply" ? change.to : change.from;
     applyPinNames(change.part, names);

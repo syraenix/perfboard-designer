@@ -1,9 +1,10 @@
 <h1 align="center">Perfboard Designer</h1>
 
 <p align="center">
-  A browser-based layout editor for perfboard and stripboard (Veroboard) circuits.<br />
-  Place parts and wires on the hole grid (or import a KiCad schematic and let the autorouter wire
-  it), cut strips, check the wiring in the circuit view and see the board in 3D.
+  A browser-based editor for circuits you build by hand: draw the schematic, try it on a
+  breadboard, then lay it out on perfboard or stripboard (Veroboard).<br />
+  Place parts and wires on the hole grid or let the auto-placer and the autorouter lay it out and
+  wire it, check every connection, see the board in 3D and build it step by step.
 </p>
 
 <p align="center">
@@ -16,23 +17,26 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" />
   <img alt="Vite" src="https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white" />
   <img alt="three.js" src="https://img.shields.io/badge/three.js-000000?logo=threedotjs&logoColor=white" />
-  <img alt="License: ISC" src="https://img.shields.io/badge/license-ISC-blue" />
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue" /></a>
 </p>
 
 <p align="center">
   <a href="https://perfboarddesigner.com/app/">
-    <img src="docs/images/editor-perfboard.webp" width="900"
-         alt="Perfboard Designer editor showing a stereo audio amplifier laid out on a perfboard, with two TDA2030A chips, capacitors, resistors, RCA jacks, a dual potentiometer and colored jumper wires" />
+    <img src="docs/images/editor-side-by-side.webp" width="900"
+         alt="Perfboard Designer with a 555 LED blinker's schematic side by side with its perfboard layout: the TIMING net is lit on both, and the Required connections panel shows all 8 nets wired" />
   </a>
 </p>
 
 **[Perfboard Designer](https://perfboarddesigner.com/)** is a free, open-source **perfboard layout
-tool** and **stripboard (Veroboard) planner** that runs in your web browser. Lay out resistors,
-capacitors, LEDs, transistors, MOSFETs, potentiometers, header pins and ICs (NE555, ATmega328P,
-Arduino Nano or your own custom chip) on a protoboard hole grid. Draw jumper wires the way you'll
-solder them, or let the autorouter lay them for you, cut stripboard tracks where you need a break,
-check the wiring in a circuit view that gives every net its own color, and see the finished board in
-3D. Already drew the schematic in KiCad? Import its netlist, click its parts onto the board and
+tool** and **stripboard (Veroboard) planner** that runs in your web browser. Draw the circuit as a
+**schematic**, try it on a **solderless breadboard**, then lay out resistors, capacitors, LEDs,
+transistors, MOSFETs, potentiometers, header pins and ICs (NE555, ATmega328P, Arduino Nano or your
+own custom chip) on a protoboard hole grid, by hand or in one click with the auto-placer, with the
+schematic's connections checked as you go. Draw jumper wires the way you'll solder them, or let the
+autorouter lay them for you, cut stripboard tracks where you need a break, check the wiring in a
+circuit view that gives every net its own color, see the finished board in 3D, and build it step by
+step with every wire's length to cut.
+Already drew the schematic in KiCad? Import its netlist, auto-place its parts on the board and
 autoroute it. You catch mistakes on screen instead of at the soldering iron.
 
 There's nothing to install and no account to make: your designs stay on your own device unless you
@@ -40,6 +44,7 @@ share them or choose to sign in.
 
 **▶ Try it now: [perfboarddesigner.com/app](https://perfboarddesigner.com/app/)** ·
 📖 [User guide](https://perfboarddesigner.com/guide/) ·
+🏆 [Community builds](https://builds.perfboarddesigner.com/) ·
 🔧 [Learn layout & soldering](https://perfboarddesigner.com/learn/) ·
 🤖 [Design boards with AI](https://perfboarddesigner.com/mcp-server/)
 
@@ -48,9 +53,11 @@ share them or choose to sign in.
 ## Contents
 
 - [Features](#features)
+- [Autoroute](#autoroute)
 - [Circuit view](#circuit-view)
 - [Stripboard (Veroboard) layout](#stripboard-veroboard-layout)
 - [3D board preview](#3d-board-preview)
+- [Build it step by step](#build-it-step-by-step)
 - [How to plan a perfboard layout](#how-to-plan-a-perfboard-layout)
 - [Keyboard shortcuts and mouse controls](#keyboard-shortcuts-and-mouse-controls)
 - [FAQ](#faq)
@@ -58,28 +65,77 @@ share them or choose to sign in.
 - [Project file format](#project-file-format)
 - [Design boards with AI (MCP server)](#design-boards-with-ai-mcp-server)
 - [Contributing](#contributing)
+- [License](#license)
 
 ---
 
 ## Features
 
-### Draw a schematic
+### Draw the schematic
 
-Start in **Schematic** or **Board**, or open **Both** to work side by side. The 555 example
-includes the schematic and fully wired breadboard and perfboard layouts.
-Press **A** to search for a part such as `10k resistor`,
-drag from a pin to connect it, and use **Find** to locate a part or net. **Layout** previews
-routing, grouped placement and locked positions. The board keeps its physical layout as you
-edit the drawing. You can also start from a wired board or import a KiCad netlist.
+Switch between **Schematic**, **Breadboard** and **Perfboard** (or **Stripboard**) at the top of
+the editor, or open **Side by side** to see the schematic beside either build. It's one circuit: a
+part picked on one side is picked on the other, and a value changed on one changes on both.
 
-The [MCP server](mcp/README.md) can create a circuit from a list of parts and nets, edit an
-existing drawing, and return a reusable circuit description or an image.
+<p align="center">
+  <img src="docs/images/editor-schematic.webp" width="900"
+       alt="The 555 LED blinker's schematic in Perfboard Designer: the NE555 with its resistors, capacitors, LED, diode and screw terminal, VCC and GND ports and TIMING net labels, beside a panel showing the perfboard and the breadboard both built as drawn" />
+</p>
+
+- ✏️ **Quick to draw**: press `A` and type `10k resistor`, `100nF` or `red LED`, click to place
+  it (`R` turns it, `X` mirrors it), and drag from a pin to wire it. Add supplies and grounds (`P`,
+  `G`), net labels that join wires by name (`L`), and mark the pins you mean to leave free (`Q`).
+- 🔎 **Find and tidy**: **Find** (`Ctrl` + `F`) jumps to a part, value, pin or net. **Layout**
+  tidies the wiring, or arranges the parts in groups you name, keeping the ones you've locked.
+  **Paper** shows the sheet as it prints.
+- 🧭 **The builds follow it**: its parts wait in **To place** on the breadboard and the board,
+  dashed lines show what's still to wire, and every connection is checked as you wire it. The
+  schematic's panel shows how far each build has got.
+- 🔁 **Or start from the other end**: draw the schematic from a wired board or breadboard, or
+  import a KiCad netlist and have it drawn for you. The 555 example has a schematic with finished
+  breadboard and perfboard layouts.
+
+### Try it on a breadboard
+
+Most circuits are tried on a solderless breadboard before they're soldered, so a project can have
+one too: the same circuit and the same parts, checked against the same schematic.
+
+<p align="center">
+  <img src="docs/images/editor-breadboard.webp" width="900"
+       alt="The 555 LED blinker on a half-size solderless breadboard in Perfboard Designer: the NE555 across the middle channel, resistors, capacitors, the LED and a screw terminal wired with jumpers, the supply on the red and blue rails, and all 8 required connections wired" />
+</p>
+
+- 🍞 **Half, full or mini**: strips of five holes either side of the middle channel and, on the
+  bigger two, power rails along the edges. Point at a hole to light up its strip.
+- 🔌 **Plug it in like the real thing**: a chip comes turned to straddle the channel, and a wire
+  started on a pin goes into the nearest empty hole of that pin's strip.
+- 🪄 **Wire it for you**: **Auto-place** plugs the schematic's parts in from **To place**, chips
+  across the channel and each net sharing strips where it can, and **Autoroute** adds jumpers from
+  strip to strip and the supply along the rails.
+- 🚨 **Breadboard checks**: a part shorted out by its own strip, a chip not across the channel, two
+  things in one hole, and the supply on the rail meant for the other side.
+- ↔️ **Move it to perfboard once it works**: an empty perfboard offers to build the breadboard's
+  circuit, and the other way round. The circuit view, the 3D view, the project PDF and a shared
+  board's page show the breadboard too.
 
 ### Lay out the board
 
+<p align="center">
+  <img src="docs/images/editor-perfboard.webp" width="900"
+       alt="A ten-LED chaser on a perfboard in Perfboard Designer: an NE555 clocking a CD4017 counter, ten LEDs in rainbow colors with their resistors, a colored jumper to each, and the Nets panel listing every net" />
+</p>
+
 - 📐 **Perfboard or stripboard, any size**: start from a common size (2×8 cm up to 8×12 cm) or
   enter your own hole count, and switch the board type at any time. Columns and rows are numbered
-  round the edge like a real board, so every hole has a name such as `C4`.
+  round the edge like a real board, so every hole has a name such as `C4`. If your board prints
+  them another way (lettered along the top, or cut from a bigger board), set **Hole names** in the
+  Board panel, and the board's edge, the build guide, the component list and the checks all use
+  your board's names.
+- **Match the board on your bench** with **Setup → Board → Appearance**. Preview both faces of
+  double-sided FR-4, single-sided phenolic or stripboard. Pick the board color, metal finish,
+  edge printing and corner shape. Perfboards can have round pads, square pads or square markers
+  every five holes. Add undrilled edge pads on any perfboard and 3 mm corner holes on
+  any perfboard or stripboard. The border expands as needed without changing the grid.
 - 🔌 **A big parts library**: resistors with color bands worked out from their value (type `4.7k`,
   get yellow-violet-red), capacitors and LEDs drawn at their real size, diodes, transistors, chips
   from the NE555 to the ATmega328P, dev boards from the Arduino Nano to the ESP32 and Raspberry Pi
@@ -88,13 +144,29 @@ existing drawing, and return a reusable circuit description or an image.
 - 🧩 **Custom parts**: make a chip or dev board with labeled pins, a module with pins anywhere, or a
   part in a package the library has (a BC337 is a TO-92 transistor with its own pinout). Edit them
   later, and export or import them as a parts library file.
+- 🔽 **SMD parts on the solder side**: 1206 resistors, ceramic capacitors and LEDs and SOD-123
+  diodes sit flat across the pads of two neighboring holes on the copper side: faded from the top,
+  and as you'll solder them in the solder side view and in 3D from below.
+- 🪛 **Mounting**: put a chip in a socket or solder it straight in, fit a module on female headers
+  or short wire legs, or turn header pins and sockets to the solder side for a shield. Stand compatible
+  single-row modules upright on right-angle headers to save space without moving their pins. The 3D view,
+  the component list and the build guide follow your choice.
 - 📥 **Import from KiCad**: export the netlist from KiCad's Schematic Editor, then open it with
   **File → Import KiCad Netlist** or drop the `.net` file on the page. Each KiCad part is matched
   to one from the library by its footprint and value (change any that aren't right), then waits in
-  a **To place** list: click where each one goes and the next one follows, keeping its KiCad ref
-  and value. The schematic's nets come in as [required connections](#check-it-before-you-solder),
+  a **To place** list: **Auto-place** lays them all out for you, or click where each one goes and
+  the next one follows, keeping its KiCad ref and value. The schematic's nets come in as [required connections](#check-it-before-you-solder),
   named as in KiCad. Import it again after changing the schematic, and the parts you've placed stay
   where they are.
+- ✨ **Auto-place**: one click lays out every part waiting in **To place** (a schematic's or a
+  KiCad netlist's): the chips first, each part close to the pins it's wired to, screw terminals,
+  jacks and USB sockets at the edge facing out, decoupling capacitors beside their chips, and on a
+  stripboard each net's pins along one strip, with the cuts between nets. It tries compact, normal
+  and roomy layouts, has the autorouter wire each and keeps the best, then wires the board too if
+  you like. It never moves a part you've placed, and what won't fit can go off the board, on the
+  case. **By hand** still places them one click at a time. To start over after changing the
+  schematic, choose **Redo whole layout** in Nets. It clears the wiring and strip cuts and
+  places all the schematic parts together. Parts outside the schematic stay in place.
 - 🎛️ **Parts on the case**: keep space round the board for the pots, jacks, switches, keypads,
   speakers, motors and batteries that sit on the case, and wire them in with leads that end in a
   plug, a screw terminal or a solder joint. In 3D the leads hang in the air from board to case, and
@@ -103,9 +175,9 @@ existing drawing, and return a reusable circuit description or an image.
   value like a silkscreen (`R1 10k`). Rename a connector's pins (`+5V`, `GND`) and put a note on
   any hole.
 - ✏️ **Wires the way you solder them**: drag from hole to hole for an L-shaped jumper, or click a
-  route with the wire tool, in any color and three thicknesses. Bend, straighten or recolor a wire
-  later, or move it to the solder side. A wire joins only its two ends, so crossing wires stay
-  apart.
+  route with the wire tool, in any color and six gauges from 30 to 20 AWG. New wires default to
+  24 AWG on perfboard and stripboard and 22 AWG on breadboards. Bend, straighten or recolor a wire
+  later, or move it to the solder side. A wire joins only its two ends, so crossing wires stay apart.
 - 🔩 **Solder paths**: draw solder bridges from pad to pad on the copper side. Unlike a wire, a
   solder path joins every hole it covers.
 - ✂️ **Strip cuts**: on a stripboard, cut a strip at any hole, and click the cut again to mend it.
@@ -139,7 +211,8 @@ existing drawing, and return a reusable circuit description or an image.
   and jumpers on a perfboard, strips, cuts and links on a stripboard, leads to parts off the board.
   It negotiates room between the nets for few bends and crossings, never joins what should stay
   apart, and adds it all as one undoable step. Its settings say which wires it may use and what to
-  prefer (few bends or short wires, diagonals, no crossings, jumpers under parts, colours, effort).
+  prefer (few bends or short wires, diagonals, no crossings, jumpers under parts, colors, effort)
+  ([see below](#autoroute)).
 - 🔍 **Solder side view**: turn the board over to see it as you'll hold it to solder, mirrored,
   with every joint to make marked, pin 1 of each chip flagged and every strip cut shown.
 - 🧊 **3D board**: see the finished board in 3D and keep editing it there (place parts, draw wires,
@@ -151,20 +224,26 @@ existing drawing, and return a reusable circuit description or an image.
 - 💾 **Projects in your browser**: keep as many as you like, saved automatically as you go. Save a
   project to a file, or drop a project file on the editor to open it.
 - 🔗 **Share links**: send a board as a link that opens a copy of it (the board is inside the
-  link, so nothing is uploaded), or make a short link for a forum post.
+  link, so nothing is uploaded), or sign in to create a live link or a fixed snapshot link.
 - 📝 **Description and a page to read**: describe the board in a little Markdown, where part names
   such as `U1.8` link to the part on the board. A share link can open a read-only page with the
   board (top, circuit view or solder side), your description, its parts and its nets.
-- 🔧 **Build mode**: build the board a step at a time, in the order to solder it: the parts
-  first, lowest first, then the wires, a test, and the chips into their sockets. Each step's parts
-  appear marked on the board, with which way round they go, and you tick them off as you solder
-  them. Point at a line and its part stands out on the board. Set the board's own order, with steps
-  and notes, if you like. The shared board's page walks through the same steps.
-- 🖨️ **Export for the bench**: PNG and SVG images, a component list and shopping list (CSV or
-  print), and a project PDF with both sides of the board, the circuit view, the nets and checks,
-  the build steps, and true-size pages to lay your parts on.
+- 🔧 **Build mode**: build the board a step at a time, in the order to solder it, ticking each part
+  off as you solder it ([see below](#build-it-step-by-step)).
+- ✂️ **Wire lengths**: every piece of wire to cut, with its color, gauge, cut length and how much
+  to strip off each end. Totals by color and gauge show how much wire to get. Click a wire to find
+  it on the board.
+- 🖨️ **Export for the bench**: PNG and SVG images, a component list, shopping list and wire cut
+  list (CSV or print), and a project PDF with your description, the schematic, the breadboard, both
+  sides of the board, the circuit view, the wire lengths, the nets and checks, the build steps, and
+  true-size pages to lay your parts on. The
+  wire cutting guide has 1:1 templates for insulated wires with strip marks and counts by color and gauge.
+  A separate optional guide covers bare wire for solder paths.
 - ☁️ **Optional account**: sign in with Google to keep your projects on every device you use, and
   share one by a live link that always shows its latest version. You never need one.
+- 🏆 **Publish your build**: show it off on [Community builds](https://builds.perfboarddesigner.com/) with
+  your photos, its story and the board itself, which others can spin in 3D, react to, build step by step
+  or open a copy of. You choose the name on it, and can change or delete it at any time.
 - 🤖 **Design with AI**: connect Claude, ChatGPT or another AI assistant to the
   [MCP server](#design-boards-with-ai-mcp-server), describe a circuit, and get back a link that
   opens the finished board in the editor.
@@ -182,6 +261,8 @@ existing drawing, and return a reusable circuit description or an image.
 - **Semiconductors**: diodes, Zener and Schottky diodes and a bridge rectifier; 5 mm and 3 mm LEDs, four-lead RGB LEDs
   (common anode and common cathode) and WS2812 addressable LEDs; TO-92 and TO-126 transistors,
   TO-220 power transistors and MOSFETs.
+- **SMD (solder side)**: 1206 resistors, ceramic capacitors and LEDs, and SOD-123 diodes (plain,
+  Zener and Schottky).
 - **Chips**: NE555 and NE556 timers; 74HC00, 74HC02, 74HC04, 74HC08, 74HC14, 74HC32, 74HC74,
   74HC86, 74HC138, 74HC165 and 74HC595 logic, CD4013, CD4017, CD4051, CD4060, CD4093 and CD4511,
   and plain DIP-14 and DIP-16 chips; ATmega328P, ATtiny85, ATtiny84 and ATtiny2313; LM358, LM324,
@@ -192,8 +273,9 @@ existing drawing, and return a reusable circuit description or an image.
 - **Dev boards**: Arduino Nano, Nano 33 IoT, Micro, Pro Micro and Pro Mini; ESP32 DevKit (30 and 38
   pins), ESP32-S3 and ESP32-C3 DevKits, NodeMCU, Wemos D1 Mini and ESP-01; Raspberry Pi Pico; STM32
   Blue Pill and Black Pill; Teensy 4.0 and Seeed XIAO.
-- **Modules**: HC-SR04, HC-SR501 PIR, MPU6050, BME280, BMP280 and ADS1115 sensors; nRF24L01, HC-05 and NEO-6M
-  radios; DS3231 clock and microSD card modules; LM2596, MP1584, MT3608 and TP4056 power modules;
+- **Modules**: HC-SR04, HC-SR501 PIR, MPU6050, BME280, BMP280 and ADS1115 sensors; nRF24L01, HC-05, NEO-6M
+  and SIM800L GSM radios and a W5500 Lite Ethernet module; DS3231 clock and microSD card modules (full
+  size and mini); LM2596, MP1584, MT3608 and TP4056 power modules;
   A4988 and DRV8825 stepper drivers and a relay module; a DFPlayer Mini and a PAM8403 amplifier.
 - **Connectors**: header pins, female headers and jumper caps; 5.08 mm and 2.54 mm screw terminals,
   JST XH connectors, DC barrel jacks, a micro USB breakout and a USB-C power breakout; 3.5 mm audio
@@ -208,8 +290,34 @@ existing drawing, and return a reusable circuit description or an image.
 - **Power and outputs**: CR2032, 2×AA and 18650 battery holders, a 9 V battery and a PCB
   transformer; buzzers, a DPDT relay and speakers; an SG90 micro servo, a DC motor and a 28BYJ-48
   stepper motor.
+- **Mounting hardware**: M3 brass spacers in ten lengths from 5 to 50 mm, standing in the board's
+  corner holes.
 
 </details>
+
+## Autoroute
+
+List the connections your circuit needs (draw the schematic, import a KiCad netlist, click their
+pins or copy the board's wiring), place the parts, and press **Autoroute**. Here's the 555 blinker
+with its parts placed and every connection still a dashed ratsnest line (left), and one click later
+(right):
+
+<p align="center">
+  <img src="docs/images/editor-autoroute-before.webp" width="49%"
+       alt="The 555 LED blinker's parts placed on a perfboard with no wiring yet: dashed ratsnest lines run from pin to pin for each of the 8 connections still to wire" />
+  <img src="docs/images/editor-autoroute-after.webp" width="49%"
+       alt="The same board after one click on Autoroute: solder paths and jumpers join every pin, and the panel reports 17 solder paths and 5 jumpers added, 8 of 8 nets wired" />
+</p>
+
+- It wires only what's still missing and keeps the wires you've laid, or with **All** routes the
+  whole board again from scratch. Each net can also be routed on its own from its row.
+- On a perfboard it lays solder paths and jumpers, on a stripboard it uses the strips and adds cuts
+  and links, on a breadboard it adds jumpers from strip to strip, and it runs leads to the parts on
+  the case.
+- It never joins what should stay apart: the result is checked like the rest of the board, and a
+  net it can't wire cleanly is left for you, with the reason.
+- Its settings choose the wires it may use and what to prefer: few bends or short wires, diagonals,
+  no crossings, jumpers under parts, colors and effort. Undo takes a run back in one step.
 
 ## Circuit view
 
@@ -241,7 +349,7 @@ two rows of pins don't short. Click a cut again to mend it.
 
 <p align="center">
   <img src="docs/images/editor-stripboard.webp" width="49%"
-       alt="An NE555 LED blinker on a stripboard in Perfboard Designer, with horizontal copper strips, strip cuts under the chip, resistors R1 to R3, capacitors C1 and C2 and LED D1 labeled" />
+       alt="The NE555 LED blinker on a stripboard in Perfboard Designer: horizontal copper strips, cuts under the chip, wire links, and the Nets panel listing each net and its pins" />
   <img src="assets/images/stripboard-copper-side.webp" width="49%"
        alt="The copper side of the same stripboard in the 3D view, showing the copper strips, the cuts under the chip and a solder joint on every lead" />
 </p>
@@ -290,15 +398,34 @@ galleries: [connectors](examples/new-components-connectors.json),
        alt="Close-up of the 3D view of a stereo amplifier board: a red RCA jack, a dual potentiometer, TDA2030A power amplifier chips, a fuse holder, electrolytic capacitors, resistors and jumper wires" />
 </p>
 
+## Build it step by step
+
+At the bench, press `G` for **Build mode**: the board a step at a time, in the order to solder it.
+The lowest parts go in first, so the board rests on them when you turn it over, then the wires, a
+test, and the chips into their sockets. Tick each part off as you solder it, and the next step
+comes up.
+
+<p align="center">
+  <img src="docs/images/editor-build-mode.webp" width="900"
+       alt="Build mode in Perfboard Designer on the 555 blinker's Wire links step: the one wire link to fit is highlighted on the board, and the build guide says to cut it 26 mm long and strip 4 mm at each end" />
+</p>
+
+- Each line says what a part is and which way round it goes: a diode's band, an LED's flat side, an
+  electrolytic capacitor's stripe or a chip's pin 1, by its hole.
+- Each wire's line says how long a piece to cut and how much to strip off each end.
+- Steps on the copper side turn the board over, with the joints still to solder ringed.
+- Set the board's own order, with steps and notes, if you like. A shared board's page walks through
+  the same steps, and the project PDF prints them.
+
 ## How to plan a perfboard layout
 
 1. **Pick your board**: open the [designer](https://perfboarddesigner.com/app/), choose
    **Perfboard** or **Stripboard**, then a preset or the number of holes across and down to match
    the board on your bench.
-2. **Place parts and wires**: pick a component, then click the holes for its leads (or import a
-   KiCad netlist and click its parts into place one after another). Rotate parts with `R`, and drag
-   from pin to pin to draw a wire, route one hole by hole with the **Wire Tool** (`W`), or list the
-   connections you need under **Required connections** and press **Autoroute**.
+2. **Place parts and wires**: pick a component, then click the holes for its leads (or draw the
+   schematic first, or import a KiCad netlist, and click its parts into place one after another).
+   Rotate parts with `R`, and drag from pin to pin to draw a wire, route one hole by hole with the
+   **Wire Tool** (`W`), or press **Autoroute** to wire the connections the schematic calls for.
 3. **Check it**: go through the **Nets** panel against your schematic, press `V` for the circuit
    view to see every net in its own color, and open **3D view** to see how everything fits.
 4. **Save it and build it**: use **File → Save Project to File** to keep the design, press `B` for
@@ -326,6 +453,7 @@ galleries: [connectors](examples/new-components-connectors.json),
 | Change the selected wire's color | `C` |
 | Add / remove / move the selected hole's note | `D` / `Shift` + `D` / `M` |
 | Circuit view / solder side / 3D board | `V` / `B` / `3` |
+| See through chips and modules | `X` |
 | Show or hide the ratsnest | `L` |
 | Build mode / previous or next step | `G` / `←` `→` |
 | Focus on the board | `F` |
@@ -333,6 +461,10 @@ galleries: [connectors](examples/new-components-connectors.json),
 | Zoom in / out / fit the board | `+` / `-` / `0`, or the mouse wheel (20% to 300%, around the cursor) |
 | Pan | Drag between the holes, `Space` + drag, or middle-mouse drag |
 | Rotate, turn round, change a part's length, recolor, add a note, set a value or delete | Right-click |
+
+In the schematic, `A` adds a part, `W` draws a wire, `P` places a power port, `G` a ground and `L` a
+net label, `Q` marks a pin not connected, `T` adds text, `R` and `X` turn and mirror, and `Ctrl` +
+`F` finds a part or net.
 
 On macOS, use `Cmd` in place of `Ctrl`. The editor's right sidebar lists them all too.
 
@@ -352,9 +484,10 @@ On your own device. Your projects are saved in this browser automatically as you
 rename, duplicate or delete them from **File → Open Project**. **Save Project to File** downloads a
 project file you can import again (or just drag onto the editor) or share, and **Share** makes a
 link with the board inside the link itself. Nothing is uploaded to a server unless you ask for it.
-A short link stores a copy of that board at `projects.perfboarddesigner.com` so the link can open
+Signed in, you can publish a fixed snapshot at `projects.perfboarddesigner.com` so the link can open
 it, deleted after a year unopened. If you sign in with Google (optional), the projects you keep in
-your account are stored there too, until you delete them or the account. If you accept analytics
+your account are stored there too, until you delete them or the account, and so are the builds you
+publish, which anyone can read. If you accept analytics
 cookies, Google Analytics counts which pages are visited and which features are used, never what's
 on your boards; **Cookie settings** (in the site's footer, or the editor's Help menu) changes that.
 The [privacy policy](https://perfboarddesigner.com/privacy/) has the details.
@@ -364,6 +497,18 @@ The [privacy policy](https://perfboarddesigner.com/privacy/) has the details.
 Yes. Switch the board to Stripboard and copper strips run along every row or column. Use the Cut
 tool to cut a strip at any hole; the cuts are saved with your project and shown on the copper side
 of the 3D view.
+
+### Can I draw a schematic, or try it on a breadboard first?
+
+Yes. Draw the circuit in **Schematic**, and the board follows it: its parts wait to be placed,
+dashed lines show what's still to wire, and every connection is checked as you wire it.
+**Breadboard** lays the same circuit out on a solderless breadboard, and **Side by side** shows the
+schematic beside either build.
+
+### Does it have surface-mount (SMD) parts?
+
+A few common ones: 1206 resistors, ceramic capacitors and LEDs, and SOD-123 diodes, soldered flat
+across the pads of two neighboring holes on the copper side.
 
 ### Can I add a part that isn't in the list?
 
@@ -377,7 +522,17 @@ again later, and it travels with every board and share link that uses it.
 Yes. In KiCad's Schematic Editor choose **File → Export → Netlist** and keep the KiCad format, then
 choose **File → Import KiCad Netlist** in the editor, or drop the `.net` file on the page. Each part
 is matched to one from the library by its footprint, the parts wait in a **To place** list to click
-onto the board, and the schematic's nets become required connections, ticked off as you wire them.
+onto the board (or auto-place), and the schematic's nets become required connections, ticked off as
+you wire them.
+
+### Can it place the parts for me?
+
+Yes. The parts a schematic or an imported KiCad netlist brings wait in **To place**: press
+**Auto-place** and it lays them all out on the board, each close to what it's wired to, connectors at
+the edges facing out and decoupling capacitors beside their chips (on a stripboard, a net's pins along
+one strip; on a breadboard, chips across the channel). It tries a few layouts, has the autorouter wire
+each and keeps the best, then wires the board for you too if you like. It never moves a part you've
+placed yourself, and Undo takes it back in one step.
 
 ### Can it wire the board for me?
 
@@ -394,6 +549,13 @@ and points out problems such as two parts' pins in one hole, shorted supply rail
 out, pins left unconnected, wires that connect nothing and polarized parts in backwards. The circuit
 view gives every net its own color, and **Required connections** ticks off the nets of your
 schematic as you wire them. It doesn't simulate how the circuit behaves.
+
+### Can I show other people what I built?
+
+Yes. Send a share link, or sign in and choose **Share → Publish build** to give it a page of its own
+on [Community builds](https://builds.perfboarddesigner.com/): your photos, how you made it and the
+board, in 3D and to build step by step. Readers can react to it and open a copy of the board. You
+pick the name shown with it, and can change or delete it whenever you like.
 
 ### Is there a guide?
 
@@ -430,10 +592,10 @@ Projects are saved as plain, readable JSON: the board type and size (and any spa
 for parts on the case), strip cuts, wires and solder paths (with any corners they bend at), every
 part with its reference designator and any pin names you gave it, the description, the optional
 required connections (with the nets' names and the parts still to place that an imported schematic
-brings) and the board's own build order if you set one, all as `[column, row]` grid positions rather
-than pixels. The format is at version 14, but each file says the oldest version
-that holds it, so a simple board still opens in older editors, and files from older versions still
-open. The format is documented field by field
+brings), the board's own build order if you set one, and the schematic and the breadboard layout if
+the project has them, all as `[column, row]` grid positions rather than pixels. The format is at
+version 16, but each file says the oldest version that holds it, so a simple board still opens in
+older editors, and files from older versions still open. The format is documented field by field
 in [`src/project-file/project-file.ts`](src/project-file/project-file.ts), and the
 [`examples/`](examples) folder has sample projects to open with **File → Import Project from File**.
 Share links carry the same file, and can be made by other programs (an AI agent designing a board,
@@ -448,20 +610,33 @@ ChatGPT, Cursor, VS Code and other AI assistants design boards. It's free and ne
 What the assistant can do with it:
 
 - Look up every part in the library, with its pins, polarity, size and which way it faces.
-- Start a perfboard or stripboard, place parts, route wires and cut strips, with room round the
-  board for parts on the case.
+- Draw the circuit as a schematic from a list of parts and nets, or edit an existing one, and read
+  it back as a reusable circuit description or a picture.
+- Start a perfboard, stripboard or breadboard, place parts (a schematic's by their refs), route
+  wires and cut strips, with room round the board for parts on the case.
+- Lay out every part still to place with the editor's own auto-placer, connectors at the edges and
+  decoupling capacitors beside their chips.
 - Wire the board with the editor's own autorouter, from the netlist it meant, and save that
   netlist as the board's required connections, so you see each one ticked off in the editor.
 - Make parts the library doesn't have: a transistor in a known package with its own pinout, a
   sensor module, a custom chip. They open in the editor like the ones you make yourself.
 - Check the wiring: pins left unconnected, parts sharing a hole, shorted supply rails, LEDs and
   electrolytic capacitors in backwards, strips shorting a chip. Given the netlist it meant, it reports every missing or extra connection.
-- Hand you a share link (and a short link if you ask) that opens the board in the editor, and once
+- Hand you a self-contained share link (and a public snapshot on request) that opens the board in the editor, and once
   it has written the board's description, a page about the board to read.
 - Show you a picture of the board right in the chat, in Claude and ChatGPT.
 - List the steps to build the board in, or set an order of its own (a section built and tested
   before the next, say).
 - Read a board link you share with it, change the board and give you a new link.
+- Let you watch it work: with the hosted server, a read-only live preview link shows each edit as
+  it lands, with the changes lit up, in 2D and in 3D.
+
+<p align="center">
+  <img src="docs/images/ai-live-preview.webp" width="49%"
+       alt="Perfboard Designer's live preview of an AI assistant at work: revision 4 of a 555 LED blinker with its latest wiring lit up, a list of recent edits and the parts placed so far" />
+  <img src="docs/images/ai-live-preview-3d.webp" width="49%"
+       alt="The same live preview in 3D: the board as the assistant has built it so far, with its latest change, D1 and four wires, named above it" />
+</p>
 
 **Use the hosted server:** add this address to your assistant as a remote MCP server (connector),
 with no authentication:
@@ -483,16 +658,33 @@ It's also listed in the [MCP Registry](https://registry.modelcontextprotocol.io)
 [MCP server page](https://perfboarddesigner.com/mcp-server/), and
 [mcp/README.md](mcp/README.md) covers the tools, settings and hosting your own copy.
 
+### Publishing the MCP package, Worker and registry listing
+
+Run these commands from the repo root after installing the MCP dependencies with
+`npm ci --prefix mcp`. When releasing both, publish to npm first so the Worker builds
+with the new version.
+
+| Target | Check | Publish or deploy |
+| --- | --- | --- |
+| [npm package](mcp/README.md#publishing-a-release) | `npm run release:check` | `npm run release` (asks for confirmation) |
+| Cloudflare Worker | `npm run worker:check` | `npm run worker:deploy` |
+| [MCP Registry](mcp/README.md#publishing-a-release) | `npm run registry:check` | `npm run registry:publish` |
+
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome:
 
 - 🐞 [Report a bug or suggest a feature](https://github.com/MaurerKrisztian/perfboard-designer/issues)
-- 🔧 Fork the repo and open a pull request
+- 💬 Ask questions and share your boards on the [Discord server](https://discord.gg/tYYMgDhYC2)
+- 🔧 Fork the repo and open a pull request: [CONTRIBUTING.md](CONTRIBUTING.md) explains how to
+  set up and check a change, and [ARCHITECTURE.md](ARCHITECTURE.md) how the code fits together
 - 👥 See the [people who've already helped](https://perfboarddesigner.com/contributors/)
 
 If Perfboard Designer saved you a desoldering session, a ⭐ on GitHub helps other makers find it.
 
 ## License
 
-Distributed under the ISC License.
+Perfboard Designer is free and open source under the
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). Copyright 2023-2026 Maurer Krisztian
+and contributors.
+

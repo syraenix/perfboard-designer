@@ -1,3 +1,4 @@
+import {mountOccupied, spacerMountAt} from "./spacer-mounts";
 import {BoardState} from "../state/BoardState";
 import {toGridPos} from "../project-file/grid";
 import {contactCheck} from "./breadboard-holes";
@@ -12,7 +13,7 @@ import {HistoryState} from "../state/HistoryState";
 import {Selection, SelectionState} from "../state/SelectionState";
 import {buildDotIndex, dotPositionKey, findNearestDot} from "./dot-lookup";
 import {linePoints, setLinePoints} from "./line-path";
-import {pinsStraddleEdge} from "./off-board";
+import {isOnBoardPoint, isSmdPart, pinsStraddleEdge} from "./off-board";
 
 // Moving placed parts by dragging them, hole to hole: one part, or with several things selected,
 // every selected part and wire together. One undoable step either way.
@@ -21,14 +22,24 @@ export function isDragging(): boolean {
   return DragState.parts.length > 0 || DragState.lines.length > 0;
 }
 
-// Parts that can move: those pinned to holes (every placed part is).
+// Group moves and keyboard nudges leave hardware fixed to the board corners.
 export function movableParts(parts: Part[]): Part[] {
-  return parts.filter(part => part.getAnchorDots().length);
+  return parts.filter(part => {
+    const [anchor] = part.getAnchorDots();
+    return anchor && !anchor.mount;
+  });
+}
+
+export function draggedSpacer() {
+  const {parts, lines} = DragState;
+  const part = parts[0];
+  return parts.length === 1 && !lines.length && part.kind === "advanced-component"
+    && !part.custom && part.getDefinition()?.spacerHeightMm ? part : undefined;
 }
 
 // Picks up `parts` and `lines` at (x, y). `pressed` is the one item of several that was pressed.
 export function beginDrag(parts: Part[], lines: ILine[], x: number, y: number, pressed?: Selection) {
-  const movable = movableParts(parts);
+  const movable = parts.length === 1 && !lines.length ? parts : movableParts(parts);
   if (!movable.length && !lines.length) return;
   const grabDot = findNearestDot(x, y);
   if (!grabDot) return;
@@ -49,6 +60,21 @@ export function updateDrag(x: number, y: number): boolean {
   const {parts, lines, grabDot, dotIndex} = DragState;
   if (!isDragging() || !grabDot || !dotIndex) return false;
 
+  // A spacer can travel directly between a grid hole and a corner drill.
+  // Don't apply that fractional displacement to other parts or wires.
+  const part = draggedSpacer();
+  if (part) {
+    const mount = spacerMountAt(x, y);
+    if (mount || part.anchorDot.mount) {
+      const target = mount ?? findNearestDot(x, y);
+      if (!target || mountOccupied(target, part)) return false;
+      if (target.x === part.anchorDot.x && target.y === part.anchorDot.y) return false;
+      part.setAnchorDots([target]);
+      DragState.grabDot = target;
+      DragState.moved = true;
+      return true;
+    }
+  }
   const nearestDot = findNearestDot(x, y);
   if (!nearestDot) return false;
   const deltaX = nearestDot.x - grabDot.x;
@@ -67,7 +93,7 @@ export function updateDrag(x: number, y: number): boolean {
 // the holes there: a drag's step, or an arrow key's (nudge-selection.ts). Refuses the whole step,
 // changing nothing and returning false, if a hole anything covers would fall off the grid, or a
 // part would come to sit across the board's edge (off-board.ts): from the board to the space round
-// it, a part goes in one step, all of it.
+// it, a part goes in one step, all of it, but for a surface-mount part, which stays on the board.
 export function shiftItems(parts: Part[], lines: ILine[], deltaX: number, deltaY: number, dotIndex: Map<string, IDot>): boolean {
   // Holes that are *already* off the grid are exempt: placement never checked that a part fits,
   // so a part placed overhanging an edge would otherwise be impossible to move anywhere at all.
@@ -80,6 +106,8 @@ export function shiftItems(parts: Part[], lines: ILine[], deltaX: number, deltaY
     }
     const pins = part.getPinPositions();
     if (!pinsStraddleEdge(pins) && pinsStraddleEdge(pins.map(moved))) return false;
+    // A surface-mount part stays on the board's pads.
+    if (isSmdPart(part) && pins.every(isOnBoardPoint) && !pins.map(moved).every(isOnBoardPoint)) return false;
   }
   if (BoardState.isBreadboard) {
     const contacts = [...parts.flatMap(part => part.getPinPositions()), ...lines.flatMap(line => [line.start, line.end])];

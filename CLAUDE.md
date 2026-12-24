@@ -79,7 +79,7 @@ from naming a format, and formats from each other. A new format is a folder and 
 (`ToPlaceList.tsx`, above Autoroute; `partsToPlace()`), the core's own for any required part with a `part`:
 `src/features/parts-to-place.ts` arms each placement tool with a `PlannedPlacement`
 (`tools/planned-part.ts`), the part keeping its required ref, value and identity, and placing one
-arms the next until Esc. Preserve multi-net
+arms the next until Esc; Auto-place beside it places them all at once (Auto-placer below). Preserve multi-net
 requirement highlights instead of following only one actual net. `placePart()` records a new
 part's required inventory entry and the physical part in one history batch. Deleted parts remain
 required until explicitly forgotten. New projects clear requirements; resizing/copying and MCP
@@ -89,7 +89,7 @@ required unused), replacing any before, and `[]` takes them out with them. Relea
 frontend, MCP and hosted reader together for format-9 files, and for descriptions (version 10),
 parts' own pin names (version 11), build orders (version 12), requirements' parts to place and
 nets' names (version 14), both schematics and boards' own hole names (version 15) and breadboards (version 16): files holding them still open in older readers, which skip them,
-but the hosted Worker stores projects as its reader reads them, so an older Worker's short links
+but the hosted Worker stores projects as its reader reads them, so an older Worker's snapshot links
 would lose them. Version 13 (parts off the board) is refused by older readers, the Worker too.
 
 **Schematic** (version 15's optional `schematic`, never raising a file's version; a `schematic` of
@@ -164,6 +164,8 @@ stylesheet (one no other page uses) is linked before the shared ones (`landing.c
 after them on the dev server, so a rule there changing a shared class names that class too.
 - `index.html` — static SEO landing page, JS-free but for the consent banner (styles in `src/landing/`).
   Its Demo section (`#demo`) plays the demo video (the series' complete tour) from `assets/video/` and links to `watch/`.
+  Its Community builds section (`#community-builds`) shows a published build and links to the builds site
+  (Build posts below), another host, so by its whole address here, as in every page's header and footer.
 - `watch/index.html` — the demo video's own page, where it's the main content so search can show it
   as a video: the video, its chapters, its transcript and its `VideoObject` (each chapter a `Clip`
   whose `?t=` link `src/watch/watch.ts`, the page's one script beside the consent banner, plays
@@ -171,6 +173,8 @@ after them on the dev server, so a rule there changing a shared class names that
   and captions) and writes what follows from it: between the `<!-- demo:… -->` markers the chapters,
   transcript, structured data, length and size (the landing's too), and the sitemap's video entry.
   The page's title, heading and lead are written by hand; the video's name and description come from them.
+  `watch/community-builds/` is the same kind of page for the short video on publishing a build, all of it
+  (chapters, captions, structured data, sitemap entry) written by hand: no script makes it.
 - `app/index.html` — the editor itself (everything below). Static assets in `assets/` (the Vite
   publicDir) are served from the site root, so from the editor they're `../icons/...` etc.
 - `guide/index.html` — static SEO user guide, JS-free but for the consent banner: how to use the editor, feature by feature
@@ -203,8 +207,8 @@ after them on the dev server, so a rule there changing a shared class names that
   the editor). Named `mcp-server/` because `mcp/` is the server's package. Keep its setup steps in
   step with `mcp/README.md`.
 - `view/index.html` — a shared board for reading, `noindex`: the same share link fragment as the
-  editor, shown by `src/view-page/` (on the landing's styles) as the board, its description, parts
-  and nets (with their catalog icons, `partIcons()`), with buttons that open a copy in the editor,
+  editor, shown by `src/view-page/` (on the landing's styles) as the board, its description, parts,
+  wire lengths and nets (with their catalog icons, `partIcons()`), with buttons that open a copy in the editor,
   walk through building it (its Build it step by step, `build-guide.ts`: the board's build guide in
   place of its other sections, the picture drawn at each step), print the project PDF and open the
   3D view. It stores nothing but those build ticks (localStorage `view-build:<board fingerprint>`,
@@ -218,14 +222,21 @@ after them on the dev server, so a rule there changing a shared class names that
   description, the parts list's refs and the nets and their pins light up on that picture
   (`board-picture.ts`: the board drawn again with `view.selected` and `view.highlight`, which the
   solder side draws too, the `<img>`s changed once it's decoded).
+- `embed/index.html` — one board in 3D and nothing else, `noindex`, for a frame on another page: a published
+  build's Spin it in 3D (`src/embed-page/`, `src/viewer-3d/turntable.ts`). The same fragment as the editor,
+  but a `src=` board only from the builds site, as a frame can't ask first. ESLint keeps the editor out of it.
+- `moderate/index.html` — looking after published builds, for the site's maintainers, `noindex`
+  (`src/moderate-page/`, Build posts below). ESLint lets it import the editor's account, ask dialog and plain
+  components, nothing that knows a board.
 - `privacy/index.html` — the privacy policy, JS-free but for the consent banner (on the landing's
   and the guide's styles), linked from every page's footer, the editor's Help menu and the Sign in
   dialog, and named in the Google sign-in's consent screen. When a change alters what the site
-  keeps about people, where, or for how long (accounts, stored projects, analytics, a new service),
+  keeps about people, where, or for how long (accounts, stored projects, published builds, analytics, a new service),
   update it and its date.
 - `assets/consent.js` — Google Analytics behind a consent banner, for every page: each loads it
   with a plain script tag at the top of its head (copied as is, not bundled). GA loads, and sets
-  cookies, only after the visitor accepts; the choice is localStorage `analytics_consent`;
+  cookies, only after the visitor accepts; the choice is localStorage `analytics_consent`, and a cookie of
+  that name the builds site reads too, so nobody is asked twice (never asked in a frame on another page);
   anything with `data-consent-settings` (the footers' Cookie settings, the editor's Help ›
   Cookie Settings via `src/ui/lib/consent-settings.ts`) reopens the banner. It reports pages
   without their #fragment, where share links carry a board. A new page loads it too. The editor
@@ -264,14 +275,22 @@ selection bar floating over the board (`SelectionBar.tsx`) show only the actions
 (`availableActions()`). Icons are `<Icon name="…"/>` (`src/ui/components/Icon.tsx`, one SVG sprite
 that `App` renders); use them, not emoji.
 
+**See through**: a chip's, module's or any part's body as glass, to work on what's under it: one by one
+(the selection's See through / Make solid, `project-see-through:<id>` in localStorage) or all but
+two-lead parts (the toolbar's See through, X; `SeeThroughState.all`, not remembered; in the phone's More
+sheet). `src/features/see-through.ts` switches them, `part-see-through.ts` says which are (`isSeeThrough()`)
+and that only their pins and edge take a click (`catchesClick()`, in `topPartAt()`); drawn from
+`BoardView.seeThrough` (`drawGlass()`) and `viewer-3d/glass.ts`. A way of looking only: never in the file,
+undo, 2D downloads or the 3D model export.
+
 **Questions**: ask with `askText`/`askConfirm`, and tell with `tell` (`src/features/ask-dialog.ts`,
 which holds the open question; `src/ui/dialogs/AskDialog.tsx` shows it), never
 `prompt()`/`confirm()`/`alert()` (embedding pages may block them, and they freeze the page). Placing a part returns to Select with it selected; Shift-click
 keeps the tool armed (`BoardClick.keepArmed`).
 
-**Demo video**: a first visit opens `src/ui/dialogs/DemoVideoDialog.tsx` (localStorage
-`demo_video_seen`; the slide tour's old `tour_seen` is no longer read, so earlier visitors get it
-once too), the site's demo video (`assets/video/perfboard-designer-demo.*`, the series' complete tour,
+**Demo video**: guests can open it from the welcome card (`SignInDialog.tsx`, at most twice,
+30 days apart). Without accounts a direct first visit opens `src/ui/dialogs/DemoVideoDialog.tsx`
+(localStorage `demo_video_seen`), the site's demo video (`assets/video/perfboard-designer-demo.*`, the series' complete tour,
 `node demo/make.cjs web --series 00`, which also writes the landing's and `watch/`'s copy of it), with
 Take the quick tour beside it; Help › Demo Video opens it again.
 
@@ -387,7 +406,7 @@ Rendering below.
 **Rendering** (`src/board-render/`): one renderer draws every 2D board — the editor's canvas, PNG
 and SVG export, the project PDF (File › Export PDF, `project/project-document.ts`: its sections
 picked in `ExportPdfDialog.tsx`, the board scaled to the page or, by `print-board.ts`, sized in mm
-for true size; printed from `print-frame.ts`'s hidden frame, in `print-style.ts`'s look),
+for true size, corrected by what its 50 mm bar measured on paper, `printScale()`, and drawn for a black and white printer with `BoardView.ink` "mono", `src/board-render/ink.ts`; printed from `print-frame.ts`'s hidden frame, in `print-style.ts`'s look),
 Projects-dialog thumbnails, the catalog's chip icons, the MCP server's pictures —
 as `drawBoard(painter, project, view)`: a project file in, shapes out onto a `Painter`
 (`painter/painter.ts`: circle/arc/rect/line/polygon/path/text/image/group/stamp, each call carrying
@@ -421,7 +440,8 @@ editor builds its own in `src/features/board-canvas/editor-view.ts`, with `offBo
 round the board for parts off it, drawn first). `draw-board.ts` alone fixes
 the layer order: board look → under-board parts (chips) → holes (not those under a chip's body;
 solder in each joint hole, from `solderJoints()`) →
-wires (and the junction dots under a part's body, `PartArtist.covers`) → over-wires parts (the
+wires (the copper side's surface-mount parts faded with its jumpers, then the top's, and the
+junction dots under a part's body, `PartArtist.covers`) → over-wires parts (the
 wires and those dots again, faded, showing through them; a selected or hovered wire with its glow,
 faded as one piece, `GroupOptions.isolate`) → pin marks (fixed-pin parts' pins, and two-lead
 parts' leads their body covers, `drawPinMarks`) → the other junction dots → part labels →
@@ -432,8 +452,9 @@ but hit-test with the same geometry as the drawing (`standardPartSpan`, `advance
 the package extents), so clicking and drawing agree. A part may reach past the board's edges (a
 jack's barrel, a pot's shaft): each artist's `extent()` says how far, `boardOverhang(project, view)`
 (`board-overhang.ts`; mirrored on the solder side) adds them up, and every picture grows by that
-much, with the board's top-left corner still at (0, 0). `renderBoardSvg`'s `boardOnly` draws the
-board's own area instead, for the PDF's true-size pages and MCP pictures of an `area`. Icons are asked for by file name
+much, including the board margins, with the grid's top-left corner still at (0, 0).
+`renderBoardSvg` crops to the nominal outline for true-size pages (`crop: "board"`, dimensions
+from `src/project-file/board-size.ts`) and to the hole grid for MCP pictures of an `area` (`crop: "grid"`). Icons are asked for by file name
 (`getIconFile(def)`): the canvas side loads them (`board-canvas/browser-icons.ts`, redrawing when
 one arrives; one-off drawings `await browserIcons.ready(iconsUsedBy(project))`), the SVG side is
 handed their text. **`src/board-render/` is pure** (it may import only `src/project-file/` and
@@ -558,6 +579,34 @@ leaves those ends out of the joints and the build guide's rings, which say how i
   reads a parts library file of the user's custom ICs and modules (`src/project-file/parts-library.ts`,
   format `perfboard-designer-parts`); importing adds what's new, never changing what's there.
 
+**Surface-mount parts** (`src/parts/smd-packages.ts`, the one place their packages' sizes and pad
+spacing are): SMD chips (1206 resistors, capacitors, LEDs; SOD-123 diodes) soldered flat on the
+copper side across two holes' pads, `span` apart in a row or a column (`smdPadsFit()`). Each is a
+standard (two-lead) definition of its own with `smd` (its package) and `throughHole` (the part it
+stands for), in the catalog's "SMD (solder side)" category, generated by `SMD_VERSIONS` in
+`component-definitions.ts`; no file-format change (the side follows from the definition, and an
+older reader sees an unknown part, never a through-hole one), and nothing new in the nets. Faces:
+`partPins()` gives one `side: "bottom"` and a real `body`; a through-hole pin is on both faces, a
+component-side body on the top, an SMD part's pads and body on the copper side only, so
+`checkBoard()` lets its pad share a hole with a lead or a wire's end. Two SMD parts sharing one pad
+get a note (`smd-pad-shared`). Sharing both pads is a `parts-overlap` error. `smd-span` and `smd-no-pads` are
+errors; `layoutWires()` counts its pads (`padHoles`) only for solder-side jumpers; the autorouter
+keeps its body off the component side; it never plugs into a female header. Drawn by
+`artists/smd-chip.ts` at its real size, with the copper side's things (`onCopperSide()`): faded from
+the top unless selected, solid on the solder side without printing, lying on its joints
+(`drawPadJoints()`, drawn first) so its polarity mark shows; in 3D under the board (`buildSmd()`),
+picked only from below, and from above seen through the board, its pads ringed, while it's selected
+or about to be placed. The tool's second click snaps to the pad its span away
+toward the pointer; refused off the board and on a breadboard (`pinsRefusal(…, smd)`), dragged and
+pasted only on the board, no Change Length, hit-tested last (`layer: "solder-side"`). On a
+breadboard To place (and the MCP's `add_part` by ref) puts its `throughHole` part instead
+(`planForLayout()` in `part-plans.ts`), still one part with its twin: when twins (or a symbol's plan) share facts, a two-lead part keeps its own
+definition where theirs is the same part in another package (`factsFor()` in `part-facts.ts`, and
+the reader's `matchBoardParts()`, by `samePartAnyPackage()`), and a placed part's plan never changes
+the package its symbol or requirement is planned in: pass `placedPartPlan()` through
+`planInPackage()` wherever it's written back to either. It's built at its own stage, `smd`, from the copper side after the links,
+before the bridges and wiring.
+
 **A placed part's own pin names**: any placed fixed-pin part can rename its pins (a JST whose pins
 are +5V and GND), in `SavedAdvancedComponent.pinDescription`; `advancedDefinitionFor(part)` puts them
 on the definition's labels (one per pin the part has), so the drawing, the nets and MCP all see
@@ -621,7 +670,7 @@ touched; bad entries are skipped and counted (a wire with a corner off the board
 `serialize()` returns its entry); `load-project.ts`'s `loadProject(raw)` reads and then rebuilds
 the board, pinning wires and parts to the shared dot objects, and merges (never replaces) custom
 ICs and custom modules into the catalog. Projects are also kept in the browser: `project-store.ts` is the
-`localStorage` layout (keys per project, its file, `{name, updatedAt}` and the short links made for
+`localStorage` layout (keys per project, its file, `{name, updatedAt}` and the snapshot links made for
 it, so tabs on different projects never write the same key), `current-project.ts` tracks which one is open
 (`ProjectState.current`), opens/creates/imports/deletes them, and autosaves the open one shortly
 after any redraw that changed it (via `onRedraw()` in `draw-canvas.ts` — every board change ends
@@ -633,18 +682,18 @@ fragment (`#name=…&z=…`, or `json=`/`src=` for links written by people and p
 agents): the format is the pure `src/project-file/share-link.ts`, documented for outside writers in
 `docs/share-links.md` (keep the two in step). `src/ui/dialogs/ShareDialog.tsx` is the Share dialog, whose link opens the editor or the `view/` page to read (`readingPageUrl()`);
 `src/features/project/open-shared-link.ts` opens an incoming link as a new stored project (at
-startup, after the last project is reopened, and on `hashchange`), then clears the fragment. **Short links** (`#name=…&p=<id>`) name a copy kept on
+startup, after the last project is reopened, and on `hashchange`), then clears the fragment. **Snapshot links** (`#name=…&p=<id>`) name a copy kept on
 Perfboard Designer's project storage (`STORED_PROJECTS_URL` in `share-link.ts`,
 `https://projects.perfboarddesigner.com`): the Share dialog lists the ones made for the open project
 (`src/features/project/short-links.ts`: kept beside the project, not in its file, each with a
-fingerprint of the board it copied, to say when the board has changed since) and makes one on request, beside the full
-link it always makes, and a `p=` link is fetched without asking, both through
+fingerprint of the board it copied, to say when the board has changed since) and makes one for signed-in users through
+`account-api.ts`. Guests can make full links. A `p=` link is fetched without asking through
 `src/features/project/project-storage.ts`. The editor knows only that storage's HTTP API
 (documented in `docs/share-links.md`), never the MCP server behind it. `PERFBOARD_PROJECTS_URL` when
 building or running the editor (`vite.config.ts`'s `define`, `__PERFBOARD_PROJECTS_URL__`) points it
-at another copy, e.g. a local Worker, or `off` builds it without short links. **The project must
-work without short links, accounts and the Worker**: they're optional extras, contacted only when a
-user makes or opens a short link or has signed in on that browser, and the full link is always
+at another copy, e.g. a local Worker, or `off` builds it without snapshot links. **The project must
+work without snapshot links, accounts, published builds and the Worker**: they're optional extras, contacted only when a
+user makes or opens a snapshot link or has signed in on that browser, and the full link is always
 offered beside them. No feature may need them. A format change means a new version number plus an upgrade path in the reader —
 old files must keep opening. `examples/*.json` are mostly v1 files and double as compatibility
 fixtures; the two `*-555-blinker.json` (v9 and v3) are the MCP server's examples, the editor's
@@ -680,7 +729,10 @@ takes it out, `add_part` with the ref of a part drawn but not placed places it a
 `add_part` can also make a part of the agent's own, `custom` (a custom module, or with `shape` a part in a
 catalog package) or `chip` (into `customIcs`), checked by the editor's `readCustomPart()`),
 get pin positions, draw it as text (`render_board`, `mcp/src/render-board.ts`), list the board's
-nets (`get_nets`), validate it, make and read share links, and wire it with the editor's own
+nets (`get_nets`), validate it, make and read share links, lay the planned parts out with the editor's
+own auto-placer (`autoplace`, `mcp/src/tools/autoplace-tool.ts`: what it places goes on as
+`edit_project`'s `add_part` by ref, and its cuts as `add_cuts`; its `effort` the server's own
+default, `createServer()`'s `autoplaceEffort`, `"fast"` on the Worker), and wire it with the editor's own
 autorouter (`autoroute`, `mcp/src/tools/autoroute-tool.ts`: the nets in `expectNets`, made into
 required connections for the router with every other pin required unused, as `expectNets` means,
 and saved in the project as them, else the project's saved ones; `settings` take `options.ts`'s
@@ -696,9 +748,12 @@ the client shows in a sandboxed frame and hands the result; the SVG travels in t
 `_meta.board`, for the page and not the agent. `view.ts` speaks the few MCP Apps messages itself
 (the ext-apps `App` class would make the page ~500 KB); the server side uses
 `@modelcontextprotocol/ext-apps/server`.
-The Worker keeps a copy of every picture and stored project file it serves in each data center's
+The Worker checks snapshot existence before serving pictures from each data center’s
 Cache API (`edgeCached()` in `worker.ts`, only answers that worked, for as long as their
-`Cache-Control` says), so a repeat request isn't drawn again. `render_board` with `format: "png"` returns that PNG for the
+`Cache-Control` says), so a repeat request isn't drawn again. It has Workers Logs on (`wrangler.toml`'s
+`[observability]`: 7 days, query strings left out, visitors' IP addresses kept, as the privacy policy
+says), and `mcp/src/request-log.ts` logs the tools each `/mcp` request calls, never their arguments: a
+change to what's logged changes the privacy policy too. `render_board` with `format: "png"` returns that PNG for the
 agent itself to look at (`mcp/src/board-png.ts`): rasterized by resvg-wasm with the Noto fonts in
 `mcp/fonts/` baked in; `build.mjs` copies the wasm to `dist/resvg.wasm`, which `server.ts` reads and
 the Worker is uploaded with (`wrangler.toml`'s rules), each handing it over via `setResvgWasm`.
@@ -712,17 +767,15 @@ a change the reader would drop (e.g. a part pushed off a shrunk board); its repl
 `new_project`'s, checks the board as `validate_project` does and lists the nets once there are no
 errors. `expectNets` given for a projectId is remembered for later checks and saved in the project as its required connections (`keepExpectNets()`/`withExpectedNets()` in `project-source.ts`, which every tool taking it goes through), so the user's editor shows them. Link base URL defaults
 to `PERFBOARD_EDITOR_URL` (set in the client's MCP config), else the public site. **Stored
-projects** (`mcp/src/stored-projects.ts`) are optional and extra: `make_share_link` with `store`/
-`storeAs` also freezes the project under a short id made from a name (a few characters of its
-SHA-256 added when the id holds another board), served by the Worker at `projects.perfboarddesigner.com`
-(`POST /projects`, `GET /<id>.json|.png|.svg`, `mcp/src/project-requests.ts`), one Durable Object
-each (`StoredProjectHolder`, deleted after a year unopened); the stdio server stores through that
-HTTP API (`PERFBOARD_PROJECTS_URL`). The stdio server works without the hosted Worker too: its
-extras are settings, each the public one unless set, `off` for none (`PERFBOARD_PROJECTS_URL` for
-storing, `PERFBOARD_IMAGE_URL` for `make_share_link`'s `image`), and agents are offered only the
-ones it has. The self-contained `z=` link is always made too; the short
-link is a `p=` share link (a `src=` link to the file when stored anywhere but the public storage).
-This is the same project storage the editor's short links use. **Accounts** (optional, `docs/accounts.md`): the Worker
+projects** (`mcp/src/stored-projects.ts`) are snapshots created by authenticated editor sessions
+(`POST /projects`) or by anonymous MCP calls (`make_share_link` with `store` or `storeAs`). The Worker serves each at `GET /<id>.json|.png|.svg` from its own
+`StoredProjectHolder`. Snapshots expire after a year unopened. An account can delete its own
+snapshots through `/account/snapshots/<id>`. Older and MCP snapshots remain unowned.
+Both MCP servers can read public
+snapshot and live links. `make_share_link` always returns a self-contained link on success.
+The stdio server sends snapshot requests through the hosted `/mcp` tool. It can disable
+stored reads and writes or picture URLs with `PERFBOARD_PROJECTS_URL=off` or
+`PERFBOARD_IMAGE_URL=off`. **Accounts** (optional, `docs/accounts.md`): the Worker
 also serves Sign in with Google (`mcp/src/accounts/`: Google's ID token checked with WebCrypto, an
 HttpOnly session cookie signed with `SESSION_SECRET`, an `AccountHolder` Durable Object per user
 holding their projects with revisions and share keys, a `UserIndex` listing users for
@@ -772,6 +825,37 @@ Check server changes with a throwaway script outside the repo that drives the bu
 `dist/server.js`. `.mcp.json` runs that file as the `perfboard` server, so rebuild after a change; a
 running Claude session keeps the old build until it reconnects.
 
+**Build posts** (optional, `docs/build-posts.md`: setup, moderating, rules, API, costs): a signed-in user
+publishes what they built as a page with photos, its story and a copy of the board, on
+`https://builds.perfboarddesigner.com`, for readers to react to and search engines to find. "Build post" in the
+code, so it isn't mistaken for the build guide; "community build" or "build" on screen. What the editor and
+the Worker agree on is pure, in `src/project-file/build-post.ts` (limits, `postProblem()`, `boardProblem()`, tags, addresses,
+suggested words, `publicBoard()`, the shapes sent; tested by `tests/build-post.test.mjs`) and
+`build-post-moderation.ts`: never check or word a rule anywhere else. **In the editor**
+`src/features/build-posts/` holds the draft the Publish dialog edits (`BuildPostState.draft`; its words kept
+beside the project, `project-post:<id>`, never in its file), draws photos again smaller (`photos.ts`, which
+leaves their metadata behind), draws the picture for links (`link-picture.ts`) and sends it all
+(`build-posts-api.ts`); the UI is `src/ui/posts/` (`PublishDialog.tsx`, `MyBuildsDialog.tsx`,
+`open-from-address.ts` for the site's `#publish` and `#my-builds` links). One project is one build:
+publishing again changes it, and its board on the site changes only then. `BUILDS_SITE`
+(`hosted-project.ts`; `PERFBOARD_BUILDS_URL`, `off` for none) says where the site is; its boards are `src=`
+links opened without asking (`isPublishedBoard()`). **The Worker** (`mcp/src/build-posts/`) keeps posts in D1
+and files in R2 (`BUILDS_DB`, `BUILDS_FILES`; without both it's all off), makes its tables itself
+(`database.ts`: a change to them is a new entry in `VERSIONS`, never an edit of a deployed one), draws a board's
+pictures and works out what the page says of it once, when it's published (`board-details.ts`; raise
+`DETAILS_VERSION` when that changes), and serves the site as whole HTML pages (`site/`: write HTML only with
+`html.ts`'s `html`, which escapes; `raw()` only for what the server made), kept for 2 minutes
+(`page-cache.ts`), under a strict Content-Security-Policy, with one script (`browser/site-page.ts`) that a page
+can do without. All the files together stay under a storage limit
+(`storageLimit()`, 8 GB, inside R2's free 10): store and delete them only through `files.ts`, which notes each one's
+size in D1. Only live posts are in the gallery, the sitemap and search engines; waiting and unlisted ones
+work by link, `noindex`; removed and deleted ones answer 410. A page nobody would search for (a tag with fewer
+than 3 posts) stays `noindex`. **Moderating** is the `moderate/` page over `/admin/builds…` (`moderation.ts`),
+for `ADMIN_EMAILS`: every post waits until it's approved, or, by its Settings, only those with something
+suspicious (`flags.ts`); a trusted author's go live at once; every change can be undone. Readers react and
+report without an account (`readers.ts`, `visitors.ts`: counted by hashes that say nothing of who they are). What a post
+keeps about people is in the privacy policy: change the two together.
+
 **Nets** (`src/project-file/nets.ts`): which pins the board connects, computed from a project file
 and nothing else (`computeNets(project)`), so the editor and any program reading the file (the MCP
 server) always agree. A jumper wire
@@ -812,12 +896,14 @@ undoable `move`).
 `checkBoard(project, nets)`, from a project file and its nets alone like the nets, so the editor's
 Nets panel, the project PDF's Checks and the MCP server's `validate_project` report the same
 problems at the same level. An error makes the board wrong (two parts' pins in one hole, but for a
-part plugged into female headers; a part off the board or unknown); a warning is a likely mistake
+part plugged into female headers or a surface-mount part's pad; a part off the board or unknown; an
+SMD part off its pads, two SMD parts sharing both pads); a warning is a likely mistake
 (two parts' leads in one hole, overlapping bodies, duplicate wires, a wire end in an empty or cut
 hole, a pin in a cut hole, two plugs on one pin, a part shorted out, supply rails shorted, a part in
 backwards, IC pins and two-lead parts' leads connected to nothing, wires connecting no pins); a
 note is worth a look but often meant (a wire passing or bending over a pin or a wire's end it
-doesn't join, a strip joining a chip's own pins, wires crossing). A wire ending under a part's body
+doesn't join, a strip joining a chip's own pins, wires crossing, two SMD parts' pads on one pad).
+A wire ending under a part's body
 isn't judged. Only the words differ: `problem-text.ts` for people (hole names, "the wire from A3 to
 C3"), `mcp/src/problem-messages.ts` for agents ([col, row], `wires[i]`). The editor keeps them with
 the nets (`board-nets.ts`) and shows them in the Nets panel (`src/ui/nets/BoardProblems.tsx`):
@@ -847,8 +933,8 @@ goes in at a stage (`buildStageFor()`: its definition's `buildStage` where its p
 lower than its category's, else its category's): the parts first, lowest first, so the board rests
 on the parts being soldered when it's turned over (cuts, resistors and diodes, sockets and headers,
 small capacitors and transistors, LEDs/electrolytics/regulators, tall parts, modules), then the wires
-(the component side's links, then the copper side's bridges and wiring, soldered onto the parts'
-joints), then the parts off the board and the wires to them, then a test before a DIP chip, whose socket went in with the sockets, plugs in (and a part plugged into female headers, which went in there too). Within a
+(the component side's links, then from the copper side its surface-mount parts, then its bridges
+and wiring, soldered onto the parts' joints), then the parts off the board and the wires to them, then a test before a DIP chip, whose socket went in with the sockets, plugs in (and a part plugged into female headers, which went in there too). Within a
 stage the same part and value go together. A link goes in with a part only when it must
 (`tieLinksToParts()`): one sharing a hole with a part's pin (or with such a link) goes in with that
 part, the first of them, as the two go through the hole together and are soldered as one joint, and
@@ -883,6 +969,22 @@ type and pin 1's hole ("Off the board" for a part off it, `partPosition()`), or 
 File → Component List (`src/ui/dialogs/PartListDialog.tsx`, a click selects the part) and
 downloads what it shows as CSV, or prints it, icons and all (`project/print-part-list.ts`, through
 `print-frame.ts`'s hidden frame, where the browser's Save as PDF makes a PDF).
+
+**Wire lengths** (`src/project-file/wire-lengths.ts`, `wire-list.ts`): the piece of wire to cut for
+each wire and how much to strip off each end, from a project file alone like the nets, so it's cut
+before it goes on. `wireLengths()` measures a wire along its route, hole to hole (2.54 mm, each bend
+a corner), adds `HUMP_MM` for each rise over what it crosses (`layoutProjectWires()`'s hops and runs,
+those close together once) and what each end takes by how it's fastened (`END_ALLOWANCES`: down
+through the board to solder below, tacked onto a joint on the copper side, bare wire onto its joint,
+a part's pin on the case, a screw terminal, a plug, a breadboard's contact): a solder bridge is only
+solder, and a lead off the board is as drawn (`asDrawn`: cut longer, to reach the case). The build
+guide's line for a wire says it (`describeWire()` in `build-order.ts`, `BuildItemText.length`), so
+build mode, the `view/` page, the project PDF's Build steps and the MCP server's `get_build_steps`
+all give it; `wireList()` is the cut list (each reel, a kind of wire in one colour, together, in
+build order; totals, CSV, `wireListNote()` saying how they're measured): the Component List's Wire
+lengths (a click selects the wire), the project PDF's Wire lengths section and the `view/` page's
+(a wire's name lights it up); a selected wire's status gives its length too
+(`src/features/board-wire-lengths.ts`). Never measure a wire anywhere else.
 
 **Wire crossings** (`src/project-file/wire-crossings.ts`): jumper wires are insulated, so where
 one runs across another wire, or over a hole holding a pin, a lead or another wire's end, it goes
@@ -942,6 +1044,44 @@ opened. `AutorouteState` holds the settings
 progress and the last outcome (its summary hidden while undone, `shownAutorouteOutcome()`; cleared by
 `resetForNewBoard()`). Jumpers take the Wire section's width, and its colour with one colour. Each
 run reports the `autoroute` analytics event.
+
+**Auto-placer** (`src/project-file/autoplace/`, pure): puts the parts still to place (`partsToPlace()`:
+a schematic's symbols, an imported netlist's parts, the other build's) on the board from a project
+file alone, never moving what's there. `autoplace(project, options, request)` returns the entries to
+add (each with its required part's ref and identity), a stripboard's cuts, the parts it couldn't place
+and why (`no-room`, `unknown`, `checks`) and the run's figures; `withPlacement()` puts them on.
+`options.ts` is what it's asked (`AutoplaceOptions`: `spacing` compact, normal (a free hole round
+chips), roomy (round every part) or `auto`, connectors at the edges, decoupling capacitors by their
+chips, effort; each choice's values listed once for the MCP tool's schema too); `part-shapes.ts` every
+way a part can lie, each from `partPins()` on the part at [0, 0] (never geometry of its own), a
+two-lead part's body boxed by its real size (axial, disc, can, LED flange) at its family's lead
+spacings; `place-model.ts`'s `preparePlacement()` sees the board once: what's in each hole, the strips
+(a stripboard's runs between cuts, a breadboard's strips of five), owners as the autorouter's (the
+required nets as `alignedRequirements()` takes them, each unused or unnamed pin its own), supply nets
+and decoupling ties; `placer.ts`'s `Placer` keeps a layout legal (pins in free holes, bodies apart by
+the spacing's gap, a front at most a little past the edge, a strip holding one owner: on a stripboard
+two need a free hole between them to cut, off the board only for a part with no room on it where the
+board keeps space) and prices it in holes of wire (per net a minimum spanning tree, a strip run or a
+breadboard's strip one node and its supply nets free to use the rails; a front's distance from the
+edge it faces, other connectors' from any, a decoupling capacitor's from its chip's supply pins, lead
+spacing, a gentle pull to the middle). Existing strip connections are protected. A move updates
+the other nets on the strips it leaves and enters. `search.ts` starts with connected parts or packs
+the most constrained parts first, anneals for a fixed number of steps for reproducibility, polishes
+and recentres the layout, then tries to make room for leftovers by moving neighbours.
+`autoplace.ts` checks every layout with `computeNets()`, `checkBoard()` and `validateRequirements()`
+before ranking it, rebuilding cuts after dropping any faulty parts. With `auto`, the fast autorouter
+judges the checked layouts and tests nearby moves of parts on failed nets. Placing more parts takes
+priority over wiring quality. A rule a placement must keep
+is a board check. In the editor `src/features/autoplace.ts` runs it in a worker (`autoplace-worker.ts`,
+as the autorouter's) from To place's Auto-place or the empty board's card, adds the parts
+(`placeNewParts()` in `placed-parts.ts`: twins' facts, planned refs, the requirements' inventory) and
+cuts as one undoable `batch` unless the board changed meanwhile, then, with Wire it too on, runs the
+autorouter as a step of its own. `AutoplaceState` holds the settings (`AutoplaceDialog.tsx`, To place's
+cog; localStorage `autoplace_settings`), the run's progress and the last outcome
+(`src/ui/nets/AutoplacePanel.tsx`: Undo, taking the wiring added straight after too, and Another
+layout, the next seed); `resetForNewBoard()` and switching layouts clear it. It's optional: parts are
+still placed by hand as before and nothing is placed unasked. The MCP server's `autoplace` runs the same
+code. Each run reports the `autoplace` analytics event.
 
 **3D board and viewer** (`src/viewer-3d/`): the board built in three.js from a project file, kept
 separate from the editor on purpose: it reads project files (the shared `src/project-file/`

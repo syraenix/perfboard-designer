@@ -1,8 +1,9 @@
 import {SolderedBoardType, StripDirection} from "../../project-file/project-file";
-import {GRID_PRESETS} from "../../features/project/grid-presets";
+import {boardSizeMm, GRID_PRESETS} from "../../project-file/board-size";
 import {MAX_BOARD_SIDE, NewBoard} from "../../features/project/new-board";
 import {cx} from "../lib/class-names";
 import {NumberField} from "./NumberField";
+import {BoardAppearanceButton} from "./BoardAppearanceButton";
 import {SegmentedControl} from "./SegmentedControl";
 
 // A board to start on, picked in one place: perfboard or stripboard (and a stripboard's strip
@@ -19,18 +20,16 @@ export const STRIP_DIRECTIONS: {value: StripDirection; label: string}[] = [
   {value: "vertical", label: "↕ Vertical strips"},
 ];
 
-// Holes are 2.54 mm apart.
-const cm = (holes: number) => (holes * 0.254).toFixed(1);
-
-// "Perfboard, 18 × 25 holes"
+// "Perfboard, 18 × 24 holes"
 export function describeBoard(board: NewBoard): string {
   const type = BOARD_TYPES.find(t => t.value === board.type)?.label ?? board.type;
   return `${type}, ${board.cols} × ${board.rows} holes`;
 }
 
-// "about 4.6 × 6.4 cm": the span of its holes.
 export function boardSpan(board: NewBoard): string {
-  return `about ${cm(board.cols)} × ${cm(board.rows)} cm`;
+  const {width, height, nominal} = boardSizeMm({...board, appearance: board.appearances[board.type]});
+  if (nominal) return `${width / 10} × ${height / 10} cm`;
+  return `about ${(width / 10).toFixed(1)} × ${(height / 10).toFixed(1)} cm`;
 }
 
 interface BoardSetupFieldsProps {
@@ -50,12 +49,12 @@ export function BoardSetupFields({board, onChange, idPrefix, hideType}: BoardSet
         onChange={strips => set({strips})}/>
       <div className="board-setup-presets" role="group" aria-label="Common board sizes">
         {GRID_PRESETS.map(preset => {
-          const on = preset.w === board.cols && preset.h === board.rows;
+          const on = preset.cols === board.cols && preset.rows === board.rows;
           return (
-            <button key={preset.label} type="button" className={cx("size-preset", on && "is-on")} aria-pressed={on}
-              onClick={() => set({cols: preset.w, rows: preset.h})}>
-              <span className="size-preset-name">{preset.label.replace("x", " × ")} cm</span>
-              <span className="size-preset-holes">{preset.w} × {preset.h}</span>
+            <button key={preset.widthMm} type="button" className={cx("size-preset", on && "is-on")} aria-pressed={on}
+              onClick={() => set({cols: preset.cols, rows: preset.rows})}>
+              <span className="size-preset-name">{preset.widthMm / 10} × {preset.heightMm / 10} cm</span>
+              <span className="size-preset-holes">{preset.cols} × {preset.rows}</span>
             </button>
           );
         })}
@@ -72,6 +71,7 @@ export function BoardSetupFields({board, onChange, idPrefix, hideType}: BoardSet
         </label>
         <span className="board-setup-span">holes, {boardSpan(board)}</span>
       </div>
+      <BoardAppearanceButton board={board} onChange={appearances => set({appearances})}/>
     </div>
   );
 }

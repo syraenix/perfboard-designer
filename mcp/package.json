@@ -1,8 +1,8 @@
 {
   "name": "perfboard-designer-mcp",
-  "version": "0.13.0",
+  "version": "0.15.0",
   "description": "Create schematics, design perfboard and stripboard layouts, check wiring and open the project in Perfboard Designer through MCP.",
-  "license": "ISC",
+  "license": "AGPL-3.0-only",
   "mcpName": "com.perfboarddesigner/mcp",
   "homepage": "https://perfboarddesigner.com/mcp-server/",
   "repository": {
@@ -24,11 +24,15 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "release": "node release.mjs",
+    "release:check": "node release.mjs --dry-run",
+    "registry:check": "node registry.mjs",
+    "registry:publish": "node registry.mjs --publish",
     "prepublishOnly": "npm run build",
     "typecheck": "tsc --noEmit",
     "start": "node dist/server.js",
     "inspect": "npx @modelcontextprotocol/inspector node dist/server.js",
-    "worker:dev": "wrangler dev --var PERFBOARD_PROJECTS_URL:http://localhost:8787 --var ACCOUNT_ORIGINS:http://localhost:3000",
+    "worker:dev": "wrangler dev --local-upstream localhost:8787 --var PERFBOARD_PROJECTS_URL:http://localhost:8787 --var PERFBOARD_BUILDS_URL:http://localhost:8787/builds --var PERFBOARD_EDITOR_URL:http://localhost:3000/app/ --var ACCOUNT_ORIGINS:http://localhost:3000",
     "worker:deploy": "wrangler deploy"
   },
   "devDependencies": {

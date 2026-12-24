@@ -1,3 +1,6 @@
+import type {BoardType} from "../project-file";
+import {DEFAULT_WIRE_WIDTH, NEW_WIRE_WIDTH} from "../wire-gauge";
+
 // What the autorouter may lay and what it prefers: the Autoroute dialog's settings, or a program's.
 // Pure data, read by readAutorouteOptions(), which fills in whatever is missing or not understood,
 // and turned into the router's costs by routeCosts().
@@ -6,7 +9,8 @@
 // them (the MCP server's autoroute tool).
 
 // Perfboard: jumpers on the component side, solder paths on the copper side, or both (solder paths
-// where they fit, jumpers to get across them). A stripboard is wired with links (jumpers) between
+// where they fit, jumpers to get across them). Jumpers can include short bridges at pins.
+// A stripboard is wired with links (jumpers) between
 // its strips whatever this says.
 export const ROUTE_WIRE_KINDS = ["jumpers", "solder", "both"] as const;
 export type RouteWireKind = typeof ROUTE_WIRE_KINDS[number];
@@ -40,12 +44,14 @@ export interface AutorouteOptions {
   wires: RouteWireKind;
   // Perfboard: jumpers may also go on the solder side, where they never meet the top ones.
   bottomJumpers: boolean;
+  // Reserve occupied holes for their pins. Off allows sharing with a thin exposed lead.
+  separateHoles: boolean;
   look: RouteLook;
   crossings: RouteCrossings;
   // Wires may run at 45° between holes.
   diagonals: boolean;
-  // Jumpers on the component side may run under parts (a chip's middle, between a resistor's
-  // leads), which then have to go in after them. Off: never.
+  // Top jumpers may run under other parts, e.g. between a resistor's leads. Off: only under
+  // parts on their own net. Neither setting allows them under a DIP or socket on a soldered board.
   underParts: boolean;
   // Stripboard: strips may be cut to keep nets apart (under a chip, between parts). Off: only the
   // cuts the board has.
@@ -60,6 +66,7 @@ export interface AutorouteOptions {
 export const DEFAULT_AUTOROUTE_OPTIONS: AutorouteOptions = {
   wires: "both",
   bottomJumpers: false,
+  separateHoles: true,
   look: "balanced",
   crossings: "avoid",
   diagonals: false,
@@ -67,7 +74,7 @@ export const DEFAULT_AUTOROUTE_OPTIONS: AutorouteOptions = {
   cuts: true,
   colors: "by-net",
   color: "#3b82f6",
-  width: 4,
+  width: DEFAULT_WIRE_WIDTH,
   effort: "thorough",
 };
 
@@ -77,14 +84,15 @@ const flag = (value: unknown, fallback: boolean) => typeof value === "boolean" ?
 
 // Options from anything (stored settings, a program's request): what's missing or not understood
 // is the default.
-export function readAutorouteOptions(value: unknown): AutorouteOptions {
+export function readAutorouteOptions(value: unknown, boardType: BoardType = "perfboard"): AutorouteOptions {
   const raw = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const d = DEFAULT_AUTOROUTE_OPTIONS;
   const width = typeof raw.width === "number" && Number.isFinite(raw.width)
     ? Math.min(MAX_ROUTE_WIDTH, Math.max(MIN_ROUTE_WIDTH, raw.width))
-    : d.width;
+    : NEW_WIRE_WIDTH[boardType];
   return {
     wires: oneOf(raw.wires, ROUTE_WIRE_KINDS, d.wires),
+    separateHoles: flag(raw.separateHoles, d.separateHoles),
     bottomJumpers: flag(raw.bottomJumpers, d.bottomJumpers),
     look: oneOf(raw.look, ROUTE_LOOKS, d.look),
     crossings: oneOf(raw.crossings, ROUTE_CROSSINGS, d.crossings),
@@ -115,8 +123,10 @@ export interface RouteCosts {
   diagonal: number;
   // Joining two wires in a hole of no part (a junction), or splitting a wire there for a branch.
   joint: number;
+  // The joint at the free end of a bridge next to a pin.
+  bridgeJoint: number;
   // Each step a top jumper runs under a part's body (Infinity: never), and under the body of a part
-  // it goes to a pin of (a standing capacitor's, a screw terminal's), which it may always do.
+  // it goes to a pin of (a standing capacitor's, a screw terminal's). DIP_BODY overrides both.
   underPart: number;
   underOwn: number;
   // Stripboard: each hole of strip a net takes, and each cut made.
@@ -137,10 +147,11 @@ export function routeCosts(options: AutorouteOptions): RouteCosts {
     crossing: options.crossings === "never" ? Infinity : look.crossing,
     jumperStart: look.start,
     solderStart: 0.5,
-    solderStep: options.wires === "both" ? 1.3 : 1,
+    solderStep: options.wires === "both" ? 1.85 : 1,
     bottomStep: 1.1,
     diagonal: Math.SQRT2 * 1.1,
     joint: 3,
+    bridgeJoint: 0.25,
     underPart: options.underParts ? 4 : Infinity,
     underOwn: 2,
     copperStep: 0.2,

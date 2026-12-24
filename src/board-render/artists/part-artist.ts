@@ -1,5 +1,5 @@
 import {SavedAdvancedComponent, SavedIc, SavedStandardComponent} from "../../project-file/project-file";
-import {Painter, Point} from "../painter/painter";
+import {Painter, Point, Stroke} from "../painter/painter";
 import {Rect} from "./advanced-geometry";
 
 // How each kind of placed part is drawn, from its entry in the project file. One artist per kind
@@ -16,6 +16,8 @@ export interface PartLook {
   selected?: boolean;
   // A tool's preview of where the part would go: see-through.
   ghost?: boolean;
+  // Drawn see-through: its name is left off its faded body, as drawGlassText writes it over it.
+  glass?: boolean;
   // Print the ref on the part, for parts that carry their own name (chips).
   showRef?: boolean;
   // The board marks every pin itself (the circuit view's net colours), so the part needn't ring
@@ -27,6 +29,9 @@ export interface PartLook {
   pinColor?: (pin: number) => string | undefined;
   // A chip not plugged in yet, as a build guide's step shows it: its empty socket.
   socket?: boolean;
+  // Seen from the solder side, mirrored (a surface-mount part there): nothing printed on it, which
+  // the mirror would turn round.
+  fromBelow?: boolean;
 }
 
 // Where a part's label (ref and value, "R1 10kΩ") goes. Beside it: the top-left corner of the
@@ -45,6 +50,12 @@ export interface PartArtist<Entry> {
   // The part as the circuit view shows it: its schematic symbol (symbols/), or a box with its name,
   // inside the footprint `draw` covers, so clicks find it the same.
   drawSymbol(painter: Painter, entry: Entry, look: PartLook): void;
+  // The edge of its body, round one drawn see-through. Absent for parts that show well enough
+  // without (two-lead ones).
+  drawOutline?(painter: Painter, entry: Entry, stroke: Stroke): void;
+  // What a see-through part still says at full strength, drawn over every part: its ref and
+  // name near its bottom edge, between two rows of holes, and its pins' names.
+  drawGlassText?(painter: Painter, entry: Entry, look: PartLook): void;
   // Drawn after every part, but under the labels: marks on its pins, so pins its body (or another
   // part) covers still show.
   drawPinMarks?(painter: Painter, entry: Entry): void;

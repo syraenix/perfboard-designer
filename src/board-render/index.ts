@@ -3,6 +3,7 @@
 // server all draw boards the same way. This file is its whole public face: code outside
 // src/board-render/ imports from here only. ARCHITECTURE.md ("Rendering") explains the design.
 
+export * from "./board-surface";
 export {drawBoard, boardSizePx} from "./draw-board";
 export {boardOverhang, NO_OVERHANG, type Overhang} from "./board-overhang";
 export {solderJoints} from "./layers/solder-side";
@@ -19,7 +20,7 @@ export {SvgPainter, type SvgIcons, type SvgPainterOptions} from "./painter/svg-p
 export {cssFont} from "./painter/fonts";
 
 // Single parts, for the editor's placement previews.
-export {drawPart, iconsUsedBy} from "./artists";
+export {boardParts, drawPart, iconsUsedBy, onCopperSide} from "./artists";
 export type {BoardPart, PartLook} from "./artists/part-artist";
 
 // Geometry the editor's hit tests share with the drawing, so clicking and drawing agree.
@@ -35,12 +36,13 @@ export {moduleIconSvg} from "./artists/ic-package/module-shape";
 // Each placed part's catalog artwork, and a custom module's.
 export {customPartIconSvg, partIcons, svgDataUri} from "./part-icons";
 
+// The picture beside an author's name on the builds site.
+export {makerMark} from "./maker-mark";
+
 // Colours and sizes the editor needs too.
-export {DEFAULT_WIRE_WIDTH, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_PATH_WIDTH} from "./palette";
+export {DEFAULT_WIRE_COLOR, DEFAULT_WIRE_WIDTH, SELECTION_COLOR, SOLDER_COLOR, SOLDER_EDGE, SOLDER_PATH_WIDTH} from "./palette";
 // A wire's line through holes, its bends rounded off as the board draws them (placement previews).
 export {roundedWireLine} from "./layers/wires";
-export {PERFBOARD_COLOR} from "./board-looks/perfboard-look";
-export {STRIPBOARD_COLOR} from "./board-looks/stripboard-look";
 
 // The schematic (src/project-file/schematic/), drawn like the board onto any Painter.
 export {

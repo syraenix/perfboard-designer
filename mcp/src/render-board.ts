@@ -1,5 +1,5 @@
 import {
-  computeNets, fittingText, GridPos, hasHole, holesAlong, isOnBoard, isSolderPath, layoutProjectWires, Net, offBoardSpace, partPins, pinName, pluggedParts,
+  computeNets, cornerName, fittingText, GridPos, hasHole, holesAlong, isOnBoard, isSolderPath, layoutProjectWires, Net, offBoardSpace, partPins, pinName, pluggedParts,
   ProjectFile, solderPathHoles, wireFittings, wireLegs, wirePoints,
 } from "./editor";
 import {holeKey, joinList, showHole} from "./text";
@@ -94,10 +94,15 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
   if (board.type === "stripboard") board.cuts.forEach(at => set(at, "x"));
   for (const wire of project.wires) if (!isSolderPath(wire)) [wire.from, wire.to].forEach(at => set(at, "o"));
   layout.junctions.forEach(at => set(at, "*"));
-  // A part plugged into female headers stands on them, its pins over theirs.
+  // A part plugged into female headers stands on them, its pins over theirs; a surface-mount part's
+  // pad is under the board, so a pin through its hole shows over it.
   const plugged = pluggedParts(project, parts);
-  const stacked = parts.map((part, i) => ({part, i})).sort((a, b) => Number(plugged.has(a.part.ref)) - Number(plugged.has(b.part.ref)));
-  for (const {part, i} of stacked) part.pins.forEach(pin => set(pin.at, `${partKey(i)}${pin.pin}`));
+  const rank = (part: (typeof parts)[number]) => part.side === "bottom" ? -1 : plugged.has(part.ref) ? 1 : 0;
+  const stacked = parts.map((part, i) => ({part, i})).sort((a, b) => rank(a.part) - rank(b.part));
+  for (const {part, i} of stacked) {
+    if (part.mountingHole && !part.cornerMount) set(part.mountingHole, partKey(i));
+    part.pins.forEach(pin => set(pin.at, `${partKey(i)}${pin.pin}`));
+  }
 
   const width = Math.max(...[...cells.values(), String(right), String(left)].map(text => text.length)) + 1;
   const rowLabel = Math.max(String(bottom).length, String(top).length);
@@ -133,11 +138,21 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
 
   // The parts and wires in view, so the grid's keys and marks can be read back as names.
   const values = new Map([...project.placedStandardComponents, ...project.placedAdvancedComponents].map(e => [e.ref, e.value]));
-  const shownParts = parts.map((part, i) => ({part, i})).filter(({part}) => part.pins.some(pin => inArea(pin.at)));
+  const shownParts = parts.map((part, i) => ({part, i})).filter(({part}) => {
+    if (!part.mountingHole) return part.pins.some(pin => inArea(pin.at));
+    if (!part.cornerMount) return inArea(part.mountingHole);
+    const [col, row] = part.mountingHole;
+    return inArea([Math.min(col, board.cols - 1), Math.min(row, board.rows - 1)]);
+  });
   if (shownParts.length) {
     out.push("", "Parts:");
     for (const {part, i} of shownParts) {
       const value = values.get(part.ref);
+      if (part.mountingHole) {
+        const where = part.cornerMount ? cornerName(part.mountingHole) : `${showHole(part.mountingHole)} (mounting hole)`;
+        out.push(`${partKey(i)} ${part.ref} ${part.part} at ${where}`);
+        continue;
+      }
       const labelled = part.pins.some(pin => pin.label);
       const pins = labelled
         ? part.pins.map(pin => `${pin.pin} ${pin.label ?? ""}`.trim()).join(", ")
@@ -145,7 +160,8 @@ export function renderBoard(project: ProjectFile, area?: Area): string {
       const off = part.pins.every(pin => !isOnBoard(board, pin.at)) ? ", off the board" : "";
       const into = plugged.get(part.ref);
       const onHeaders = into ? `, plugged into ${joinList(into)}` : "";
-      out.push(`${partKey(i)} ${part.ref} ${part.part}${value ? ` ${value}` : ""} at ${showHole(part.pins[0].at)}${off}${onHeaders}: ${pins}`);
+      const side = part.side === "bottom" ? ", SMD on the solder side" : part.bottomHeader ? ", header on the solder side" : "";
+      out.push(`${partKey(i)} ${part.ref} ${part.part}${value ? ` ${value}` : ""} at ${showHole(part.pins[0].at)}${off}${side}${onHeaders}: ${pins}`);
     }
   }
 

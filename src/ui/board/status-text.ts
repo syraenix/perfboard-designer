@@ -1,12 +1,17 @@
 import {isPlacementTool, isRouteTool, ToolState} from "../../state/ToolState";
 import {SelectionState} from "../../state/SelectionState";
 import {ViewState} from "../../state/ViewState";
+import {isSeeThrough} from "../../features/part-see-through";
+import {SeeThroughState} from "../../state/SeeThroughState";
 import {behaviorOf} from "../../features/tools";
 import {toGridPos} from "../../project-file/grid";
+import {wireGauge} from "../../project-file/wire-gauge";
 import {openHoleName} from "../../features/hole-names";
 import {SOLDER_COLOR} from "../../board-render";
 import {selectionLabel} from "./selection-actions";
 import {BuildState} from "../../state/BuildState";
+import {boardWireLength} from "../../features/board-wire-lengths";
+import type {ILine} from "../../interfaces/line.interface";
 
 // What the status line over the board says: what's selected, or what the active tool does next,
 // with the keys and gestures that apply as hints in brackets: "Wire [Click a start pad, or drag
@@ -24,6 +29,14 @@ const SELECTED_PART_COLOR = "#eaa96a";
 
 // "[a • b]", or nothing for no hints.
 const hints = (...list: string[]) => list.length ? ` [${list.join(" • ")}]` : "";
+
+// A wire's length, as the build guide gives it: " · 20 mm, cut 28 mm", or for a lead off the board,
+// as drawn. Nothing for a solder bridge, or until the board's nets catch up with a change.
+function lengthText(line: ILine): string {
+  const length = boardWireLength(line);
+  if (!length) return "";
+  return length.asDrawn ? ` · ${length.span} mm as drawn` : ` · ${length.span} mm, cut ${length.cut} mm`;
+}
 
 export function statusMessage(): StatusMessage {
   if (BuildState.editing) {
@@ -49,13 +62,15 @@ export function statusMessage(): StatusMessage {
   // A selected part outranks a placement tool, which outranks a selected wire or pad.
   if (selection?.kind === "part") {
     const part = selection.part;
-    if (part.kind === "ic") return {text: `${part.ref} ${part.name}${hints("Drag to move", "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
+    const moving = isSeeThrough(part) ? "Drag its edge to move" : "Drag to move";
+    if (part.kind === "ic") return {text: `${part.ref} ${part.name}${hints(moving, "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
     if (part.kind === "advanced-component") {
       const def = part.getDefinition();
       const size = def?.gridSizable ? ` ${part.rows}×${part.cols}` : "";
-      return {text: `${part.ref} ${def?.name ?? "Part"}${size}${hints("Drag to move", "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
+      const side = part.upright ? " · Upright" : part.mounting === "bottom" && !part.anchorDot.offBoard ? " · Solder side" : "";
+      return {text: `${part.ref} ${def?.name ?? "Part"}${size}${side}${hints(moving, "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
     }
-    return {text: `${part.ref} ${part.getDefinition()?.name ?? "Part"}${hints("Drag to move", "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
+    return {text: `${part.ref} ${part.getDefinition()?.name ?? "Part"}${hints(moving, "R to rotate", "Del to remove")}`, swatch: SELECTED_PART_COLOR};
   }
   if (isPlacementTool(tool)) return {text: behaviorOf(tool).statusText(tool), armed: true};
   if (selection?.kind === "line") {
@@ -63,11 +78,16 @@ export function statusMessage(): StatusMessage {
     const reshape = tool.kind === "select" ? ["Drag it to bend it", "Drag a bend or an end to move it"] : [];
     const unbend = tool.kind === "select" && line.via?.length ? ["Double-click a bend to remove it"] : [];
     const tips = hints(...reshape, ...unbend, "Del to remove");
-    if (line.kind === "solder") return {text: `Solder path${tips}`, swatch: SOLDER_COLOR};
-    return {text: `Wire, ${line.width || 4} px${tips}`, swatch: line.color || "#777676"};
+    if (line.kind === "solder") return {text: `Solder path${lengthText(line)}${tips}`, swatch: SOLDER_COLOR};
+    const gauge = wireGauge(line.width);
+    const size = gauge ? `${gauge.awg} AWG` : `${line.width} px`;
+    return {text: `Wire, ${size}${lengthText(line)}${tips}`, swatch: line.color || "#777676"};
   }
   if (selection?.kind === "dot" && selection.dot.offBoard) return {text: `Off the board${hints("Drag from it to draw a wire")}`};
   if (selection?.kind === "dot") return {text: `Pad ${openHoleName(toGridPos(selection.dot))}${hints("D to add a note")}`};
+  if (SeeThroughState.all && tool.kind === "select") {
+    return {text: `Select${hints("Click through chips and modules to what's under them", "Drag one by its edge to move it")}`};
+  }
   return {text: behaviorOf(tool).statusText(tool), armed: isRouteTool(tool)};
 }
 

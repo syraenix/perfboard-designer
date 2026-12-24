@@ -1,16 +1,10 @@
-import {BoardType} from "../../project-file/project-file";
-import {BoardLook} from "./board-look";
-import {perfboardLook} from "./perfboard-look";
-import {stripboardLook} from "./stripboard-look";
+import {boardAppearance} from "../../project-file/board-appearance";
+import type {SavedBoard} from "../../project-file/project-file";
+import type {BoardLook} from "./board-look";
 import {breadboardLook} from "./breadboard-look";
+import {surfaceLook} from "./surface-look";
 
-// A new board type is a new look here, plus its BoardType in the project file.
-const LOOKS: Record<BoardType, BoardLook> = {
-  "perfboard": perfboardLook,
-  "stripboard": stripboardLook,
-  "breadboard": breadboardLook,
-};
-
-export function boardLookFor(type: BoardType): BoardLook {
-  return LOOKS[type];
+export function boardLookFor(board: SavedBoard, below = false): BoardLook {
+  if (board.type === "breadboard") return breadboardLook;
+  return surfaceLook(board.type, boardAppearance(board), below);
 }

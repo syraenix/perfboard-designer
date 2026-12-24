@@ -233,6 +233,10 @@
   height: 12px;
 }
 
+.build-done-publish {
+  margin-top: 0.6rem;
+}
+
 /* The steps */
 .build-steps {
   display: flex;
@@ -482,6 +486,29 @@
   color: var(--silk-faint);
   font-size: 0.74rem;
   line-height: 1.35;
+}
+
+/* A wire's piece to cut and how much to strip, to have in hand before it goes on. */
+.build-item-length {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.1rem;
+  color: var(--silk);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.build-item-length svg.icon {
+  width: 12px;
+  height: 12px;
+  color: var(--copper);
+}
+
+.build-item.is-done .build-item-length,
+.build-item.is-done .build-item-length svg.icon {
+  color: var(--silk-faint);
 }
 
 /* How to manage a hole it shares with something else: worth reading before soldering. */

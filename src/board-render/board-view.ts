@@ -24,6 +24,9 @@ export interface BoardView {
   // "realistic" unless it says "circuit". Everything below applies to both, but the solder side has
   // a look of its own.
   style?: BoardStyle;
+  // "mono" draws it for a black and white printer (ink.ts): white, its empty holes faint, its wires
+  // black. Not the circuit view, whose colours are what it shows, nor a breadboard.
+  ink?: "mono";
   // Each part's ref and value next to it ("R1 10kΩ"); a chip's ref goes on its body.
   partLabels?: boolean;
   // Column numbers and row letters printed round the board's edge, as on a real board.
@@ -35,8 +38,11 @@ export interface BoardView {
   // What's selected: one part, wire or hole, or several parts and wires. A selected wire shows its
   // handles only when it's the one thing selected.
   selected?: BoardItem[];
-  // Under the pointer: a hole and a wire can both be.
+  // Under the pointer: a hole and a wire can both be, and a see-through part (only its edge shows it).
   hovered?: BoardItem[];
+  // Parts whose bodies are drawn as glass, by ref, so what they hide shows: only the editor's own
+  // view of the board, never a picture of it.
+  seeThrough?: string[];
   // The first click of a two-click placement.
   startHole?: GridPos;
   // A net lit up: its holes and wires.

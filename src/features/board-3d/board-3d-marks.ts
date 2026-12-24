@@ -1,9 +1,11 @@
+import {previewDot} from "../spacer-mounts";
 import type {BoardItem} from "../../board-render";
 import type {BoardLabel, BoardMarks, PinLabel} from "../../viewer-3d/board-editor-3d";
 import {GridPos, gridToPx, toGridPos} from "../../project-file/grid";
 import {partList, PartListRow} from "../../project-file/part-list";
 import {partPins, PartPins} from "../../project-file/pin-positions";
 import type {ProjectFile, SavedWire} from "../../project-file/project-file";
+import {smdPackageOf} from "../../parts/component-definitions";
 import {advancedDefinitionFor} from "../../parts/custom-parts";
 import {DotState} from "../../state/DotState";
 import {GridConfig} from "../../state/GridConfig";
@@ -34,7 +36,7 @@ const sameWire = (a: SavedWire, b: SavedWire) => JSON.stringify(a) === JSON.stri
 function route(points: IDot[], kind: "wire" | "solder", ringEnd: boolean): BoardMarks["route"] {
   return {
     points: points.map(toGridPos), kind, ringEnd,
-    ...(kind === "wire" ? {color: ToolState.activeWireColor || "#3b82f6", width: ToolState.selectedWireWidth || 4} : {}),
+    ...(kind === "wire" ? {color: ToolState.activeWireColor || "#3b82f6", width: ToolState.selectedWireWidth} : {}),
   };
 }
 
@@ -61,11 +63,12 @@ export function marks3d(project: ProjectFile): BoardMarks {
         wires: project.wires.flatMap((wire, index) => view.highlight?.wires.some(lit => sameWire(lit, wire)) ? [index] : []),
       },
     } : {}),
+    ...(view.seeThrough ? {seeThrough: view.seeThrough} : {}),
     ...(view.ratsnest ? {ratsnest: view.ratsnest} : {}),
   };
 
   // What the tool would do at the hole under the pointer, or the wire being dragged out.
-  const dot = DotState.hoverDot;
+  const dot = previewDot();
   const dragFrom = wireDragFrom();
   if (dragFrom) {
     if (dot && dot !== dragFrom) marks.route = route(wireDragRoute(dot), wireDragKind(), false);
@@ -73,7 +76,20 @@ export function marks3d(project: ProjectFile): BoardMarks {
     const preview = behaviorOf(tool).preview?.(tool, dot);
     if (preview?.parts) marks.ghosts = preview.parts;
     if (preview?.route) marks.route = route(preview.route.points, preview.route.kind, preview.route.ringEnd);
-    if (preview?.ring) marks.rings = [{at: toGridPos(preview.ring.dot), color: preview.ring.color}];
+    if (preview?.ring) marks.rings = [{at: preview.ring.dot.mount?.center ?? toGridPos(preview.ring.dot), color: preview.ring.color}];
+  }
+
+  // A surface-mount part is under the board, so from above it's seen through it, a little off its pads
+  // at an angle: the pads of one selected or about to be placed are ringed, as on the flat board.
+  if (!ViewState.board3dFromBelow) {
+    const selected = new Set((view.selected ?? []).flatMap(item => item.kind === "part" ? [item.ref] : []));
+    const shown = [
+      ...project.placedStandardComponents.filter(entry => selected.has(entry.ref)),
+      ...(marks.ghosts ?? []).flatMap(part => part.kind === "standard-component" ? [part.entry] : []),
+    ];
+    const pads = shown.filter(entry => smdPackageOf(entry.definitionId)).flatMap(entry => [entry.from, entry.to]);
+    // Under the tool's own ring, which says when a part can't go there.
+    if (pads.length) marks.rings = [...pads.map(at => ({at, color: SELECT_COLOR})), ...(marks.rings ?? [])];
   }
 
   const box = selectionBox();

@@ -9,6 +9,13 @@
   },
   "scripts": {
     "start": "vite",
+    "release": "node mcp/release.mjs",
+    "release:check": "node mcp/release.mjs --dry-run",
+    "registry:check": "node mcp/registry.mjs",
+    "registry:publish": "node mcp/registry.mjs --publish",
+    "worker:deploy": "npm --prefix mcp run worker:deploy --",
+    "worker:check": "npm --prefix mcp run worker:deploy -- --dry-run",
+    "test": "node --test tests/*.test.mjs",
     "build": "tsc && node tools/learn-share-links.mjs --check && vite build",
     "typecheck": "tsc",
     "learn-links": "node tools/learn-share-links.mjs",
@@ -19,12 +26,14 @@
     "predeploy": "npm run build",
     "deploy": "npm run build && gh-pages -d dist"
   },
-  "license": "ISC",
+  "license": "AGPL-3.0-only",
   "dependencies": {
+    "@resvg/resvg-wasm": "2.6.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.160.1",
-    "vanilla-picker": "2.12.1"
+    "vanilla-picker": "2.12.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/react": "19.3.0",

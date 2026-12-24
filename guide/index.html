@@ -42,7 +42,7 @@
           "mainEntityOfPage": "https://perfboarddesigner.com/guide/",
           "image": "https://perfboarddesigner.com/images/og-image.jpg",
           "datePublished": "2026-10-18",
-          "dateModified": "2026-12-07",
+          "dateModified": "2026-12-23",
           "inLanguage": "en",
           "proficiencyLevel": "Beginner",
           "keywords": "perfboard layout, stripboard layout, Veroboard layout, protoboard, perfboard designer guide, how to design perfboard, stripboard cuts",
@@ -67,7 +67,8 @@
             {"@type": "Question", "name": "Does it work on a phone?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. On a phone or tablet the board fills the screen, with the tools on a toolbar along the bottom. Tap + to add a part, tap the board to place it, drag to pan and pinch to zoom. Tap a part to select it, and a bar shows what you can do to it."}},
             {"@type": "Question", "name": "Where are my projects saved?", "acceptedAnswer": {"@type": "Answer", "text": "In your own browser, automatically as you edit. Use File, Save Project to File to keep a copy on disk, or Share Link to send the board to someone."}},
             {"@type": "Question", "name": "Can I share a board without an account?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. File, Share Link makes a link that carries the whole board. Whoever opens it gets their own copy as a new project. No account is needed."}},
-            {"@type": "Question", "name": "Where can I ask a question or show my build?", "acceptedAnswer": {"@type": "Answer", "text": "On the Perfboard Designer Discord server (Help, Join the Discord in the editor): show your boards and builds, ask about circuits, layouts and soldering, and suggest features. Bugs can go there or on GitHub."}}
+            {"@type": "Question", "name": "How do I show my build to other people?", "acceptedAnswer": {"@type": "Answer", "text": "Choose File, Publish Build in the editor. Your board gets a page of its own among the community builds, with your photos and story, the board in 3D, its parts list and its build steps. Others can react to it and open a copy to build it too. Publishing needs a free account."}},
+            {"@type": "Question", "name": "Where can I ask a question?", "acceptedAnswer": {"@type": "Answer", "text": "On the Perfboard Designer Discord server (Help, Join the Discord in the editor): ask about circuits, layouts and soldering, show what you're working on, and suggest features. Bugs can go there or on GitHub."}}
           ]
         }
       ]
@@ -96,6 +97,7 @@
       <a href="#stripboard">Stripboard</a>
       <a href="#shortcuts">Shortcuts</a>
       <a href="../learn/">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Builds</a>
       <a href="../mcp-server/">AI agents</a>
       <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>
       <a class="nav-extra" href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Discord</a>
@@ -116,8 +118,8 @@
       <p class="lead">
         Everything you need to plan a perfboard (protoboard) or stripboard (Veroboard) circuit in
         Perfboard Designer: setting up the board, placing parts, routing jumper wires, cutting
-        strips, checking what's connected, building and checking the board in 3D, and sharing or exporting the
-        finished layout.
+        strips, checking what's connected, building and checking the board in 3D, sharing or exporting the
+        finished layout, and publishing what you've built.
       </p>
       <p class="guide-meta">About 10 minutes to read · Works in any modern desktop browser · Free, no sign-up · <a href="../watch/">Or watch the demo video</a></p>
     </div>
@@ -143,9 +145,11 @@
           <li><a href="#schematic">Draw the schematic</a></li>
           <li><a href="#breadboard">Try it on a breadboard</a></li>
           <li><a href="#requirements">Required connections</a> and <a href="#kicad">importing from KiCad</a></li>
+          <li><a href="#autoplace">Auto-place</a></li>
           <li><a href="#autoroute">Autoroute</a></li>
           <li><a href="#3d-view">The 3D board</a></li>
           <li><a href="#saving">Save, share and export</a></li>
+          <li><a href="#publish">Publish your build</a></li>
           <li><a href="#ai">Design with AI</a></li>
           <li><a href="#shortcuts">Keyboard shortcuts</a></li>
           <li><a href="#tips">Layout tips</a></li>
@@ -168,11 +172,11 @@
           <ol class="steps">
             <li>
               <h3>Pick the board</h3>
-              <p>The card over the empty board says what it's on, such as <strong>Perfboard, 14 × 20 holes</strong>. Click <strong>Change</strong> to pick <strong>Perfboard</strong> or <strong>Stripboard</strong> and a size, either one of the sizes boards are sold in or the number of holes across and down. Click <strong>Start from scratch</strong>, or <strong>Open an example</strong> to look around a finished 555 blinker first, or <strong>Design it with AI</strong> to have an AI assistant lay the board out for you (see <a href="#ai">below</a>).</p>
+              <p>The card over the empty board says what it's on, such as <strong>Perfboard, 14 × 20 holes</strong>. Click <strong>Change</strong> to pick <strong>Perfboard</strong> or <strong>Stripboard</strong> and a size, either one of the sizes boards are sold in or the number of holes across and down. Click <strong>Start from scratch</strong>, or <strong>Open an example</strong> to look around a finished 555 blinker first, or <strong>Connect an MCP client</strong> to have an external AI assistant lay the board out for you (see <a href="#ai">below</a>).</p>
             </li>
             <li>
               <h3>Place the parts</h3>
-              <p>Search the <strong>Components</strong> list (press <kbd>/</kbd>), click a part, then click the board where it goes. A resistor or LED takes two clicks: one hole for each lead.</p>
+              <p>Choose <strong>Part</strong> or press <kbd>A</kbd> to search, click a part, then click the board where it goes. A resistor or LED takes two clicks: one hole for each lead.</p>
             </li>
             <li>
               <h3>Wire it up</h3>
@@ -194,12 +198,12 @@
           <p>The editor has four areas:</p>
           <ul>
             <li><strong>Header:</strong> the <strong>File</strong> menu (new, open, import, save, share, download), the <strong>View</strong> menu (fullscreen, the 3D board and the full-window 3D viewer, show or hide the side panels), the name of the open project (click it to see all your projects), and the <strong>Share</strong> and <strong>3D view</strong> buttons.</li>
-            <li><strong>Left sidebar:</strong> <strong>Tools</strong> (Select, Eraser, Note, and Cut on a stripboard), <strong>Board</strong> type and size, the <strong>Wire</strong> and <strong>Solder Path</strong> tools with the wire colors and thicknesses, and the <strong>Components</strong> library.</li>
-            <li><strong>Board:</strong> the hole grid you design on. The toolbar above it starts with a badge that tells you what the next click will do; while you are placing a part it also has a <strong>✕</strong> to cancel, and a rotate button for parts that turn. Then come <strong>Undo</strong> and <strong>Redo</strong>, zoom and <strong>Fit</strong>, the views (<strong>Layout</strong>, the normal view you design in, <strong>Circuit view</strong>, <strong>Solder side</strong> and <strong>3D</strong>: one at a time, so <strong>Layout</strong> always takes you back), <strong>Labels</strong> and <strong>Focus</strong>. When something is selected, a bar along the bottom of the board shows what you can do to it. Point at a pin or connected hole to see its net and how many pins it joins in the bar under the board. An unconnected pin is marked as such. Hole notes and part values still appear there.</li>
+            <li>The <strong>tool rail</strong> on the left has Select, Erase, Note, Wire, Solder and, on stripboard, Cut. Choose <strong>Part</strong> or press <kbd>A</kbd> to add a part. <strong>Setup</strong> opens the wire and board settings. To keep the panel open, choose <strong>View → Pin Tools Sidebar</strong>.</li>
+            <li><strong>Board:</strong> the hole grid you design on. The toolbar shows icons alone when space is tight. Hover over one for its name. While placing a part, the toolbar shows a <strong>✕</strong> to cancel, and a rotate button for parts that turn. Then come <strong>Undo</strong> and <strong>Redo</strong>, zoom and <strong>Fit</strong>, the views (<strong>Layout</strong>, the normal view you design in, <strong>Circuit view</strong>, <strong>Solder side</strong> and <strong>3D</strong>: one at a time, so <strong>Layout</strong> always takes you back), <strong>Labels</strong>, <strong>See through</strong> and <strong>Focus</strong>. When something is selected, a bar along the bottom of the board shows what you can do to it. Point at a pin or connected hole to see its net and how many pins it joins in the bar under the board. An unconnected pin is marked as such. Hole notes and part values still appear there.</li>
             <li><strong>Right sidebar:</strong> the live <strong>Nets</strong> panel and the list of keyboard shortcuts.</li>
           </ul>
           <div class="tip">
-            <p><strong>Tip:</strong> the badge above the board always says what the current tool expects, such as "Click start pad" or "Click end pad". If you're unsure what a click will do, read it, and press <kbd>Esc</kbd> to back out.</p>
+            <p><strong>Tip:</strong> the badge above the board shows what the current tool expects, such as "Click start pad" or "Click end pad". If you're unsure what a click will do, read it, and press <kbd>Esc</kbd> to back out.</p>
           </div>
         </section>
 
@@ -209,8 +213,30 @@
             A <strong>perfboard</strong> has a separate copper pad around every hole, so nothing is
             connected until you wire it. A <strong>stripboard</strong> (often sold as Veroboard) has
             copper strips running along every row or column, so every hole on a strip is already
-            connected. Pick the type in the <strong>Board</strong> panel; you can switch at any time
+            connected. Choose <strong>Setup → Board</strong> to pick the type. You can switch at any time
             and your parts and wires stay where they are.
+          </p>
+          <h3>Board appearance</h3>
+          <p>
+            Choose <strong>Appearance</strong> in the Board panel or when creating a project.
+            Pick a board that looks like yours, then switch between <strong>Component side</strong>
+            and <strong>Solder side</strong> to check it. On single-sided perfboard the pads are
+            underneath. <strong>Every 5th</strong> puts square pads where every fifth row and
+            column meet. They help you count holes and have the same connections as round pads.
+            On any perfboard, select <strong>Edge pads</strong> to add undrilled pads
+            along both short edges. These are visual only and do not add wiring points.
+          </p>
+          <p>
+            Choose a color and finish, set the printing color or turn it off, and click
+            <strong>Apply</strong>. One undo restores the previous appearance. Boards without saved settings
+            use Green FR-4 for perfboard or Phenolic for stripboard. The first perfboard is a
+            7 × 5 cm landscape board with 24 × 18 holes, round tin pads on both sides, white
+            silkscreen, rounded corners and four mounting holes. Edge pads are off by default.
+            Choose <strong>3 mm mounting holes</strong> on
+            any perfboard or stripboard. The border grows to fit the drills or edge pads without
+            moving your circuit. Check the dimensions under the preview before applying.
+            The drill positions are illustrative, so
+            check your board before drilling an enclosure.
           </p>
           <h3>Board size</h3>
           <p>
@@ -218,8 +244,11 @@
             number of holes across (<strong>W</strong>) and down (<strong>H</strong>) to match the
             board on your bench and click <strong>Resize</strong>, or click a preset such as
             <strong>5x7</strong> or <strong>7x9</strong> (in centimetres, the sizes boards are sold in).
-            While the board is still empty, the card over it does the same: click <strong>Change</strong>
-            on it.
+            Check the hole count on your board. For example, the 5x7 preset has 18 × 24 holes.
+            If yours has 25 rows, enter 18 × 25. Both grids start with a 50 × 70 mm outline.
+            The grid sits in the middle of the outline. For other custom grids, the app estimates
+            the initial outline by leaving half a hole spacing around the grid.
+            On an empty board, click <strong>Change</strong> on the card to edit the hole count.
           </p>
           <p>
             Like a real board, the edge is printed with each column's number (from 1) and each row's
@@ -286,7 +315,8 @@
           <p>
             The <strong>Components</strong> list holds the whole part library in categories:
             passives (resistors, potentiometers, capacitors, crystals, fuses, inductors),
-            semiconductors (LEDs, addressable LEDs, diodes, transistors, MOSFETs), ICs (timers, logic,
+            semiconductors (LEDs, addressable LEDs, diodes, transistors, MOSFETs), SMD parts for the
+            solder side (1206 resistors, capacitors and LEDs, SOD-123 diodes), ICs (timers, logic,
             microcontrollers, op amps, power amplifiers, regulators, drivers, optocouplers, I/O expanders
             and memory),
             dev boards (Arduino Nano, Micro, Pro Micro and Pro Mini, ESP32, STM32 Blue Pill, Teensy,
@@ -305,9 +335,10 @@
             <figcaption>Search the parts list, pick a part, and click where its leads go.</figcaption>
           </figure>
           <p>
-            Press <kbd>/</kbd> to jump to the search box and type a name, a value or a part number,
-            such as "555", "header" or "electrolytic". Parts you've placed recently are listed under
-            <strong>Recently used…</strong> at the top, so you can grab them again quickly.
+            Choose <strong>Part</strong> or press <kbd>A</kbd> or <kbd>/</kbd> to search by name, value or part number,
+            such as "555", "header" or "electrolytic". In the popup, narrow the list by category,
+            choose <strong>Recent</strong> to reuse a part or star a part to keep it in <strong>Favourites</strong>.
+            Use the arrow keys and <kbd>Enter</kbd> to pick a result. The pinned sidebar lists recently used parts above the categories.
           </p>
           <p>Click a part to pick it up. How you put it on the board depends on the part:</p>
           <div class="place-grid">
@@ -331,6 +362,58 @@
             press <kbd>Esc</kbd> or click <strong>Select</strong>. Every part gets a reference designator
             automatically: R1, R2 for resistors, C1 for capacitors, D1 for diodes and LEDs, U1 for
             chips, J1 for connectors, and so on.
+          </p>
+          <p>
+            For an upright M3 brass spacer, choose its body length under <strong>Mounting Hardware</strong>
+            and click a corner mounting hole in Layout or 3D. You can also drag a spacer onto a hole.
+            To show the holes, open <strong>Board → Appearance</strong> on any perfboard or stripboard.
+            A spacer in a corner drill follows that corner when you resize the board.
+            Move it onto the grid or remove it before turning off the holes. Spacers have no electrical
+            pins. Allow room for the nut underneath and check that
+            the real board has a suitable mounting hole. The editor leaves the copper and drill size unchanged.
+          </p>
+          <h3 id="mounting">Mounting ICs, modules and headers</h3>
+          <p>
+            Select a chip or module on the board and choose <strong>Mounting</strong>. ICs start in a
+            socket by default and modules on male headers. You can solder an IC directly, fit a removable module
+            with female headers on the board, or give a module short wire legs. The 3D view, component
+            list and build guide follow your choice. If you already placed female headers under the
+            part, the editor uses those and counts them only once.
+          </p>
+          <p>
+            On supported single-row modules such as the HC-05 and DS3231, choose <strong>Upright</strong>
+            to stand the module on its pin row. The holes and connections stay in place. The layout
+            shows the module edge-on, including space for parts such as the RTC battery. Check the
+            extra height in 3D. For a removable module, fit right-angle male pins to the module
+            and straight female headers to the board. Choose <strong>Flat</strong> to lay it down again.
+          </p>
+          <p>
+            For a shield, select <strong>Header Pins</strong> or a <strong>Female Header</strong> on
+            the board, choose <strong>Mounting</strong>, then <strong>Solder side</strong>. The pins
+            or sockets face down. Pin numbers, holes and connections stay in place. Choose
+            <strong>Component side</strong> to face them up again. Remove any part plugged into a
+            female header before switching sides.
+          </p>
+          <h3 id="smd">SMD parts on the solder side</h3>
+          <p>
+            Surface-mount parts sit flat on the copper side, soldered across the pads of two
+            neighbouring holes, with no leads through the board. The <strong>SMD (solder side)</strong>
+            category has 1206 resistors, ceramic capacitors and LEDs, and SOD-123 diodes (plain, zener
+            and Schottky). Click the first pad, then click toward the pad beside it: the part takes the
+            neighbouring hole on that side. From the top they show faded, as they're under the board;
+            the <a href="#solder-side">solder side view</a> shows them as you'll see them when you solder,
+            and so does the 3D board from below. A resistor shows its printed code (103 for 10 kΩ), an
+            LED its green cathode mark and a diode its band.
+          </p>
+          <p>
+            An SMD part's pad can share a hole with another part's lead or a wire's end: solder the lead
+            first, trim it flush, then solder the SMD part's end onto that joint. The Nets panel shows a
+            note when two SMD parts share one pad. Sharing both pads is an error because the parts
+            overlap. On a stripboard, put them across the strips:
+            along a strip both ends would be on the same copper. They can't go off the board or on a
+            breadboard, where <strong>To place</strong> puts the through-hole part in instead. The build
+            guide puts them on from the solder side after the wire links, once every lead through the
+            board is in and trimmed.
           </p>
           <figure class="hero-shot">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Layout</span></div>
@@ -362,6 +445,19 @@
             <strong>Labels</strong> above the board to show every part's name and value right on the
             board (for example "R1 10k"), handy when you print the layout to solder from.
           </p>
+          <p id="see-through">
+            A big module or chip hides the wires, holes and parts under it. Right-click it and choose
+            <strong>See Through</strong> (also in the bar along the bottom of the board): its body turns to
+            glass, its pins stay, and you can click, wire and move what's under it, on the flat board and in
+            3D. Click the part's pins or edge to select it and drag its edge to
+            move it (the edge lights up under the pointer), and choose <strong>Make Solid</strong> to
+            turn it back. <strong>See through</strong> above the board (or <kbd>X</kbd>; on a phone it's in
+            <strong>More</strong>) does it for every chip and module at once. Two-lead parts still have
+            their own switch. Turn the board switch off to return to your individual settings.
+            This browser remembers those settings for each project. Saved files, share links, 2D images
+            and 3D models stay unchanged. <strong>Picture</strong> in 3D captures the view as you see it,
+            including see-through parts.
+          </p>
           <p>
             A connector's pins often mean something on your board: a JST whose pin 1 is +5V and pin 2
             GND, a header whose pins are RS and EN. Select one fixed-pin part (a connector, header,
@@ -379,11 +475,15 @@
         <section id="custom-ics">
           <h2>Custom parts</h2>
           <p>
-            If a chip, transistor or breakout board isn't in the library, make it: click
-            <strong>Custom part…</strong> at the top of the Components list and pick what kind of
-            part it is, an <strong>IC chip</strong>, a <strong>dev board</strong>, a
-            <strong>module</strong> with pins anywhere, or a <strong>transistor or other
-            package</strong>. Its editor opens; <strong>Back</strong> takes you to the choice again.
+            On the board or schematic, press <kbd>A</kbd> and choose <strong>Custom part</strong>
+            by the search box. On a phone, tap <strong>Add</strong> and then <strong>Custom part</strong>.
+            If a search finds no matches, choose <strong>Create custom part</strong> to use your search as the name.
+          </p>
+          <p>
+            Choose an <strong>IC chip</strong>, a <strong>dev board</strong>, a <strong>module</strong>
+            with pins anywhere, or a <strong>transistor or other package</strong>.
+            Use <strong>Back</strong> to change the type. Once you save the new part, click or tap to place it
+            on the board or schematic.
           </p>
           <figure class="hero-shot tour-clip">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">A custom module</span></div>
@@ -416,8 +516,7 @@
             <li>A <strong>name for each pin</strong> (optional), such as VCC, TRIG, ECHO, GND. Named pins name the nets they're on.</li>
           </ul>
           <p>
-            <strong>Save Module</strong> lists it under Modules › Custom and picks it up, ready to
-            click onto the board; rotate it with <kbd>R</kbd> like any part.
+            <strong>Save Module</strong> lists it under Modules › Custom. Press <kbd>R</kbd> to rotate it before placing it.
           </p>
           <h3>A transistor or other part in a known package</h3>
           <p>
@@ -435,9 +534,8 @@
           </ul>
           <p>
             The board below the names shows the part as it will be placed. <strong>Save Part</strong>
-            lists it next to its package (a TO-92 under Semiconductors › Transistors) and picks it up,
-            ready to click onto the board. It's drawn, and shown in the 3D view, as its package, with
-            your pin names.
+            lists it next to its package (a TO-92 under Semiconductors › Transistors). The board
+            and 3D view show the package you picked with your pin names.
           </p>
           <p>
             Click <strong>✎</strong> beside a custom part in the list to change it, or
@@ -490,9 +588,10 @@
             hold <kbd>Shift</kbd> there's no ring: a click bends the wire.
           </p>
           <ul>
-            <li>Pick a <strong>color</strong> before you draw (red for power and black for ground keeps a board readable), or add your own with the <strong>+</strong> button. Every color a wire on the board already has shows up there too, so it's easy to match.</li>
-            <li>Choose <strong>Thin</strong>, <strong>Normal</strong> or <strong>Thick</strong> wire.</li>
-            <li>Start or end a wire at another wire's free end (a hole with nothing else in it), in the same color and thickness, and it carries that wire on: the two become one wire, bending where they met.</li>
+            <li>Open <strong>Setup → Wire</strong> and pick a <strong>color</strong> before you draw (red for power and black for ground keeps a board readable), or add your own with the <strong>+</strong> button. Every color a wire on the board already has shows up there too, so it's easy to match.</li>
+            <li>Choose <strong>30, 28, 26, 24, 22 or 20 AWG</strong>. A lower number means a thicker conductor. The gauge applies to selected wires and new wires. Each board type remembers your choice while the editor is open.</li>
+            <li>Perfboard and stripboard start at <strong>24 AWG</strong>. Breadboards start at <strong>22 AWG</strong>. On a breadboard, 28 and 30 AWG may make poor contact, and 20 AWG may damage the contacts. You can still select any gauge.</li>
+            <li>Start or end a wire at another wire's free end (a hole with nothing else in it), in the same color and gauge, and it carries that wire on: the two become one wire, bending where they met.</li>
             <li>End a wire on another wire and the two are joined: the wire running past is split at that hole, and a solder dot marks the joint. A wire only joins at its own ends, though: drawn over another wire's end, or across another wire, it passes over and they stay apart.</li>
             <li>To recolor a wire, select it and click a color.</li>
           </ul>
@@ -529,6 +628,12 @@
             <figcaption>To solder side moves the selected wire under the board; the solder side view shows it in full.</figcaption>
           </figure>
           <h3>How wires connect</h3>
+          <p>
+            Give a top jumper its own hole next to a header or socket, then bridge the two pads with
+            solder underneath. You can also run the jumper on the solder side and solder it directly
+            to the pin. The board checks flag top wires ending in occupied holes. A thin exposed lead
+            may fit alongside a wire, depending on the drill size and the wire you use.
+          </p>
           <p>
             Wires are insulated jumpers, like the ones you solder on the back of a board.
             <strong>A wire only connects the holes at its ends.</strong> Where it runs across another
@@ -615,7 +720,7 @@
           <h2>Zoom and pan</h2>
           <ul>
             <li>Scroll the mouse wheel over the board to zoom in and out around the pointer, or use the <strong>+</strong> and <strong>−</strong> buttons.</li>
-            <li>Click <strong>Fit</strong> to fit the whole board on screen; it then reads <strong>100%</strong>, which takes you back to full size. Zoom in or out yourself and it reads <strong>Fit</strong> again.</li>
+            <li>Click <strong>Fit</strong> to show the whole board. Click it again to return to 100%.</li>
             <li>Drag from between the holes, or from around the board, to pan (a drag from a hole draws a wire). Hold <kbd>Space</kbd> and drag, or drag with the middle mouse button, to pan with any tool and from anywhere.</li>
             <li><strong>Focus</strong> (or <kbd>F</kbd>) gives the board the whole screen, and the View menu hides either sidebar.</li>
           </ul>
@@ -633,7 +738,7 @@
             <li>To draw a wire, press and hold a hole or a pin and choose <strong>Start Wire Here</strong>, then tap the holes it bends at and the one it goes to. Or keep your finger down after the menu appears and drag to that hole: the wire bends once, as an L, and a tap with a second finger flips it. Tapping a hole also gives a <strong>Wire</strong> button in the bar along the bottom.</li>
             <li>To draw a <a href="#solder-paths">solder path</a>, tap <strong>Solder</strong> in the bottom toolbar, then tap the holes it runs through; tap the last one again to end it. Pressing and holding a hole also offers <strong>Start Solder Path Here</strong>, and a selected hole has a <strong>Solder</strong> button.</li>
             <li>Pinch with two fingers to zoom, and drag with two fingers to pan with any tool.</li>
-            <li><strong>More</strong> slides up the other tools (Eraser, Note, Cut), the board type and size, and the wire colors and thicknesses.</li>
+            <li><strong>More</strong> slides up the other tools (Eraser, Note, Cut), the board type and size, and the wire colors and gauges.</li>
             <li><strong>Nets</strong> slides up the Nets panel.</li>
           </ul>
         </section>
@@ -776,8 +881,8 @@
             <kbd>B</kbd>; <strong>Layout</strong> goes back). The board turns over: you see it from below, mirrored the way it looks in
             your hand with the copper side up. The parts and wires show faintly through it for
             bearings, and every hole you need to solder gets a bright solder blob: each pin and lead,
-            each end of a wire, and every hole a solder path covers. Solder paths show at full
-            strength, since this is the side you make them on. A wire runs right into the blobs of
+            each end of a wire, and every hole a solder path covers. Solder paths and
+            <a href="#smd">SMD parts</a> show at full strength, since this is the side they go on. A wire runs right into the blobs of
             the holes it's soldered into, and stops short, with a gap, of any joint it only passes
             over, so you can tell at a glance which joints it belongs to.
           </p>
@@ -821,18 +926,21 @@
           </ol>
           <p>
             The order is worked out from the parts: strip cuts, then the parts, lowest first: resistors
-            and diodes, sockets and headers, small capacitors and transistors, then LEDs, electrolytics
+            and diodes, sockets and headers, directly soldered ICs, small capacitors and transistors, then LEDs, electrolytics
             and regulators, connectors, switches and tall parts, and modules. Parts with the same value
             come together, so you work from one bag at a time. The wires come once every part is in: the
-            wire links, then the copper side's solder bridges and wiring, soldered onto the parts' joints,
-            and last, a test with the chips out before they go into their sockets, and the parts on
+            wire links, then from the copper side the <a href="#smd">SMD parts</a>, then its solder bridges
+            and wiring, soldered onto the parts' joints,
+            and last, a test with the socketed chips out before they go into their sockets, and the parts on
             female headers into theirs. A link goes in earlier
-            only when it has to, and its line says so: one that shares a hole with a part's pin goes in
+            only when it has to, and its line says so: one that fits beside a thin exposed lead goes in
             with that part, as the two go through the hole together and are soldered as one joint (a hole
-            already full of solder takes no second lead), and one that a part sits over, under a chip say,
+            already full of solder takes no second lead), and one that a part sits over, such as a resistor,
             is laid just before that part. Each
             line says what the part is and which way round it goes: a diode's band, an LED's flat side, an
-            electrolytic capacitor's stripe or a chip's pin 1, by the hole.
+            electrolytic capacitor's stripe or a chip's pin 1, by the hole. A wire's line says how long a
+            piece to cut and how much insulation to strip off each end, so it's ready before it goes on
+            (see <a href="#wire-lengths">Wire lengths</a>).
           </p>
           <ul>
             <li>The views follow the step: steps done on the copper side (cuts, solder paths, links under the board) show the <a href="#solder-side">solder side</a>, where the joints still to solder are blue rings and the ones done are solder. You can switch views yourself any time, and the <a href="#3d-view">3D board</a> shows the parts going in too.</li>
@@ -841,6 +949,7 @@
             <li><strong>What's next</strong> shows the parts of the steps to come, faintly. <strong>Start again</strong> takes every tick off.</li>
             <li>Your ticks are kept in this browser with the project, so you can close it and carry on later. If you change a part after ticking it, it comes back to do again.</li>
             <li><strong>Print the steps</strong> makes a PDF of the build steps, each with a picture and a box to tick, to take to the bench. The <a href="#export-pdf">project PDF</a> can include them too.</li>
+            <li>Once every step is ticked off, <strong>It works? Show it off</strong> <a href="#publish">publishes your build</a> as a page of its own.</li>
             <li>The board can't be changed while it's on: pick any tool, press <kbd>Esc</kbd> or click <strong>Leave build mode</strong> to go back to editing.</li>
           </ul>
           <h3 id="build-order">Change the order</h3>
@@ -873,7 +982,7 @@
             breadboard or the board, where a part you pick on one is picked on the other too.</p>
           <h3 id="schematic-start">Start one</h3>
           <ul>
-            <li><strong>Start drawing</strong>: pick a part in the parts list on the left and click to
+            <li><strong>Start drawing</strong>: press <kbd>A</kbd> to pick a part and click to
               place it (<kbd>R</kbd> turns it, <kbd>X</kbd> mirrors it), then wire it.</li>
             <li><strong>Draw it from the board</strong>: the board's parts as symbols, connected as
               they're wired, laid out for you to tidy up.</li>
@@ -928,8 +1037,9 @@
           <h3 id="schematic-board">Build the board from it</h3>
           <ul>
             <li>Every part you draw waits in <strong>To place</strong>, in the schematic's panel and in
-              the board's Nets panel. Click one, or <strong>Place on board</strong> on a selected
-              symbol, and click where it goes on the board. It keeps its ref and value.</li>
+              the board's Nets panel. <a href="#autoplace">Auto-place</a> lays them all out on the board
+              for you; or click one, or <strong>Place on board</strong> on a selected symbol, and click
+              where it goes on the board. It keeps its ref and value.</li>
             <li>The schematic's connections are the board's <a href="#requirements">required
               connections</a>: the ratsnest shows what's left to wire, <a href="#autoroute">Autoroute</a>
               wires it for you, and each net is ticked off once the board joins its pins.
@@ -956,7 +1066,7 @@
               light up its strip. Select a hole on a small board overview and choose
               <strong>Zoom</strong> to see it up close.</li>
             <li><strong>Its size</strong>: Half (400 holes), Full (830) or Mini (170, no rails), in the
-              <strong>Breadboard</strong> section on the left. What's on it keeps its hole when you
+              <strong>Breadboard</strong> section under <strong>Setup</strong>. What's on it keeps its hole when you
               change size, where it fits. The editor asks before removing anything, including rail connections. Undo restores the previous size and contents.</li>
             <li><strong>Place parts</strong> as on a board: pick one and click a hole. A chip comes in
               turned to straddle the middle channel, pin 1 at the bottom left in row e. Leads and pins
@@ -966,8 +1076,9 @@
               the nearest empty hole of that pin's strip. A chain of jumpers uses a separate hole for each end.</li>
             <li><strong>From the schematic</strong>: its parts wait in <strong>To place</strong>, as for
               the board, and each connection still to wire shows as a dashed line (the
-              <strong>Ratsnest</strong>, in the Nets panel). Click <strong>Place them</strong>
-              and click where each goes. <a href="#autoroute">Autoroute</a> adds jumpers
+              <strong>Ratsnest</strong>, in the Nets panel). <a href="#autoplace">Auto-place</a> plugs
+              them all in for you, chips across the channel; or click <strong>By hand</strong> and click
+              where each goes. <a href="#autoroute">Autoroute</a> adds jumpers
               from strip to strip and the supply along the rails.</li>
             <li><strong>Start anywhere</strong>: an empty breadboard offers <strong>Build the
               perfboard's circuit here</strong>, which brings its parts and connections over, and an
@@ -1037,7 +1148,8 @@
               from its list if it's wrong, or leave it out. Mounting holes and the like, with nothing to
               place, are left out. Then <strong>Import</strong>.</li>
             <li>The parts wait in <strong>To place</strong>, at the top of Required connections.
-              <strong>Place them</strong> arms each one in turn: click where it goes (a two-lead part takes
+              <a href="#autoplace">Auto-place</a> lays them all out for you in one click. Or
+              <strong>By hand</strong> arms each one in turn: click where it goes (a two-lead part takes
               two clicks, its start lead first, the status line saying which lead that is), and the next
               one follows. <kbd>R</kbd> turns it, <kbd>Esc</kbd> stops; click a part in the list to place
               it next. Each keeps its KiCad ref and value.</li>
@@ -1050,6 +1162,51 @@
             resistor, or any part whose two leads are alike, can go in either way round. A part you
             delete goes back to To place, and its <strong>✕</strong> leaves it out. Only KiCad's own
             netlist format is read, not its schematic or board files.</p>
+        </section>
+        <section id="autoplace">
+          <h2>Auto-place: lay the parts out in one click</h2>
+          <p>When parts are waiting in <strong>To place</strong> (a <a href="#schematic">schematic</a>'s,
+            or a <a href="#kicad">KiCad netlist</a>'s), the auto-placer can put them all on the board for
+            you. Press <strong>Auto-place</strong> in To place, or <strong>Auto-place the parts</strong> on
+            an empty board. It never moves a part already on the board, so you can place the ones that
+            matter to you first (a connector where the case needs it) and let it place the rest.
+            <strong>By hand</strong>, beside it, places them one click at a time as before.</p>
+          <ul>
+            <li>Added a part and want to start over? In <strong>Nets → Required connections</strong>,
+              choose <strong>Redo whole layout</strong>, even if every part is already on the board.
+              After you confirm, Auto-place clears the wiring and strip cuts on this layout and
+              places the existing and new parts together. Your schematic or imported parts list
+              stays intact. Parts outside that list stay in place, but their wiring is cleared too.
+              <strong>Wire it too</strong> routes the required connections again. If a part won't fit
+              or you stop placement, the original layout stays intact. Once placement and routing
+              finish, <strong>Undo</strong> in the placement summary restores the previous layout.</li>
+            <li>It lays the board out as you would: the chips first, each other part close to the pins
+              it's wired to, so the wires come out short. Screw terminals, jacks and USB sockets go at
+              the board's edge with their openings facing out, other connectors near an edge, and a
+              decoupling capacitor right beside its chip's supply pins. Bodies never overlap, and each
+              lead goes in a hole of its own.</li>
+            <li>On a stripboard it puts the pins of one net along the same strip, so the strips do the
+              wiring, and cuts the strips where two nets meet. On a <a href="#breadboard">breadboard</a>
+              it plugs chips in across the middle channel and lets each net share strips of five.</li>
+            <li>It tries a few layouts, from roomy to compact, has the autorouter wire each, and keeps
+              the one that wires best: the summary says how it went. With <strong>Wire it too</strong>
+              on (as it is at first), the autorouter then wires the board for you.</li>
+            <li><strong>Undo</strong> in its summary (or <kbd>Ctrl</kbd>+<kbd>Z</kbd>) takes the parts
+              back off, and the wiring added after them. <strong>Another layout</strong> lays the same
+              parts out another way. A part it found no room for stays in To place: make the board
+              bigger, or give it space round the board for parts on the case, where it puts what won't
+              fit on the board.</li>
+            <li>The gear in To place opens <strong>Auto-place settings</strong>: the room it leaves
+              between parts (Best, Compact, Normal with a free hole round each chip, or Roomy with one
+              round every part), connectors at the edges, decoupling capacitors by their chips, whether
+              to wire it too, and a quick or a thorough search. It works in the background;
+              <strong>Stop</strong> ends it without placing anything.</li>
+            <li>On perfboard and stripboard, choose <strong>IC mounting</strong> in Auto-place settings.
+              Pick <strong>IC socket</strong> (the default) or <strong>Direct solder</strong>.
+              The editor remembers your choice for new DIP chips. Modules and parts already on the
+              board keep their mounting. To redo the last run, open <strong>Settings</strong> in
+              the Auto-place result and choose <strong>Save and place again</strong>.</li>
+          </ul>
         </section>
         <section id="autoroute">
           <h2>Autoroute: wire the required connections in one click</h2>
@@ -1080,6 +1237,15 @@
               all, colours by net or the Wire section's colour, and a quick or a thorough search. Wires are
               as wide as the Wire section says. <strong>Save and route again</strong> takes back what it
               just added and tries the new settings, so you can compare.</li>
+            <li>On perfboard and stripboard, top jumpers always go around DIP chips and sockets,
+              even with <strong>Jumpers under parts</strong> on. Solder paths and solder-side jumpers
+              can still run underneath. If an existing jumper could get in the way, the Nets panel
+              flags it so you can move it.</li>
+            <li><strong>Use separate holes for jumpers</strong> is on by default. Even in
+              <strong>Jumpers</strong> mode the router can bridge neighboring pads at a pin. On
+              stripboard it uses the strip. Turn the setting off to allow sharing with thin, exposed
+              leads. Headers and sockets still get separate holes. Enable <strong>Jumpers on the
+              solder side</strong> to allow a direct connection underneath.</li>
             <li>It works in the background, so the editor stays usable; <strong>Stop</strong> ends it
               without adding anything. If you change the board meanwhile, it adds nothing and offers
               to try again.</li>
@@ -1169,7 +1335,7 @@
           </div>
           <h3 id="account">Sign in to keep projects in an account (optional)</h3>
           <p>
-            You never need an account. If you'd like your projects on every computer and phone you use,
+            You can design as a guest. To sync your projects across devices,
             click <strong>Sign in</strong> at the top right and sign in with Google. Projects you make
             while signed in are kept in your account as well as in the browser, and the editor offers
             to add the ones you already have. To add others later, use <strong>Keep in account</strong>
@@ -1179,11 +1345,16 @@
             back to its tab. If the same project was changed in two places, both versions are kept.
           </p>
           <p>
+            An account holds up to 150 projects. Once it's full, new projects are still saved in the
+            browser but not in your account, and the editor tells you so. To add one, delete projects
+            you no longer need, then use <strong>Keep in account</strong> on it.
+          </p>
+          <p>
             Click your initial at the top right to see how your projects stand with your account,
             sync now, or sign out. When you sign out, you can also remove your projects from that
             browser, which is a good idea on a computer that isn't yours. They stay in your account.
             <strong>More › Delete account</strong> deletes your account and everything in it from
-            the server for good.
+            the server for good, the <a href="#publish">builds you've published</a> too.
           </p>
           <p>
             After you sign in, you're asked once whether you'd like a few emails a year: new
@@ -1193,12 +1364,9 @@
           </p>
           <h3>Share links</h3>
           <p>
-            <strong>Share</strong> (or <strong>File › Share Link…</strong>) makes a link that carries
-            the whole board inside it. Whoever opens it gets their own copy as a new project; your
-            board isn't changed, and nothing is uploaded. It's on the dialog's <strong>Self-contained</strong>
-            tab, with a <strong>Copy</strong> button beside it. The link is a snapshot: after more edits,
-            share a new one. To send the project file instead, click <strong>Download it</strong> at
-            the bottom of the dialog.
+            Open <strong>Share</strong> (or <strong>File › Share Link…</strong>). Anyone can open a
+            shared link without signing in. Sign in to create a live link or a snapshot, or choose
+            <strong>Self-contained</strong> to share as a guest.
           </p>
           <figure class="hero-shot tour-clip">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Sharing a board</span></div>
@@ -1207,30 +1375,31 @@
             <figcaption>File › Share Link makes a link that opens a copy of the board for anyone.</figcaption>
           </figure>
           <p>
-            For a link short enough for a forum post or a chat, open the <strong>Short link</strong>
-            tab, give it a name, such as <code>led-blinker</code>, and click <strong>Create</strong>. That stores a copy
-            of the board on Perfboard Designer's server under that name, and gives you the short link
-            plus <strong>SVG</strong> and <strong>PNG</strong> buttons that copy links to a picture of
-            the board, ready to post. Anyone with the link
-            can open it, and the stored copy never changes.
+            <strong>Live link</strong> opens first. Click <strong>Create live link</strong> to share
+            a project from your account. The view page follows your saved edits. Opening the link
+            in the editor makes an independent copy. <strong>Stop sharing</strong> disables the link.
           </p>
           <p>
-            You won't lose it: the Short link tab keeps listing the short links you've made for a project.
-            They're kept in this browser with the project, not in its file, so clearing your site data
-            or deleting the project removes the list, though not the links themselves. Since a stored
-            copy never changes, a link is marked <strong>outdated</strong> once you've
-            edited the board: it still shows the board as it was, so make a new one to share your latest
-            version. The <strong>×</strong> beside a link takes it off the list.
+            <strong>Snapshot link</strong> freezes the board as it is now. Give it a name such as
+            <code>led-blinker</code> and click <strong>Create</strong>. The server lists the copy
+            publicly and deletes it after a year unopened. Use <strong>SVG</strong> or
+            <strong>PNG</strong> to copy a link to a picture of the board.
           </p>
           <p>
-            Signed in, you can also share a project by a <strong>live link</strong>: on the Share
-            dialog's <strong>Live link</strong> tab, click <strong>Create live link</strong> (this also
-            keeps the project in your account). Unlike the other links, it shares the project itself
-            rather than a copy: anyone who opens it on the page sees your latest changes, a few
-            seconds after you make them. Opened in the editor, it gives them a copy of your latest
-            version, which doesn't follow later edits. <strong>Stop sharing</strong> stops the link
-            working; sharing again later gives it a new link. Each tab of the Share dialog says what
-            its link shares, where that's kept and whether later edits reach it.
+            To take down a snapshot, click your account initial, open <strong>My shared links</strong>
+            and choose <strong>Delete</strong>. Confirm to disable the public link and its pictures.
+            You can do this on any device signed in to the same account. Your original project stays
+            intact. Older links created before ownership was recorded and links made through MCP
+            have no account owner.
+          </p>
+          <p>
+            The Snapshot link tab keeps a local history for each project in this browser. An
+            <strong>outdated</strong> label means you've edited the board since sharing it.
+            Clicking <strong>×</strong> forgets the link here. The public snapshot stays online.
+          </p>
+          <p>
+            <strong>Self-contained</strong> puts the whole board inside the link. Nothing is uploaded.
+            Click <strong>Copy</strong>, or use <strong>Download it</strong> to send the project file.
           </p>
           <h3 id="description">Describe your board, and share a page about it</h3>
           <p>
@@ -1286,15 +1455,20 @@
             <li><strong>Board pictures:</strong> the top with each part's ref, and the solder side as you'll hold it to solder.</li>
             <li><strong>Circuit view:</strong> the board as the <a href="#circuit-view">circuit view</a> draws it, a page of its own, to check the wiring against. The Nets section then shows each net's colour.</li>
             <li><strong>Components</strong> and the <strong>Shopping list</strong>, each part with its icon, the shopping list with a box to tick for each.</li>
+            <li><strong>Wire lengths:</strong> every piece of wire to cut, with how much to strip off each end and a box to tick as it's cut (<a href="#wire-lengths">how they're measured</a>).</li>
             <li><strong>Build steps:</strong> the <a href="#build-mode">order to solder it in</a>, each step with a picture of the board as it stands then, what goes in marked, and a box to tick for each part.</li>
             <li><strong>Nets:</strong> which pins each net joins, to check the finished board with a meter.</li>
             <li><strong>Checks:</strong> short circuits, parts in backwards, required connections not yet wired, and pins left unconnected.</li>
-            <li><strong>True size, 1:1:</strong> the top and the solder side at 2.54 mm from hole to hole, to lay your parts on or tape to the board while you solder. Print at 100% (Actual size), not "Fit to page": a 50 mm bar on each page lets you check the scale with a ruler. These pages show the board itself, so a part reaching past its edge is cut off there; every other picture shows it whole.</li>
+            <li><strong>Wire cutting guide</strong> groups insulated wires by cut length and how much to strip, with a count for each colour and gauge. Print at 100% (Actual size) and check the 50 mm bar with a ruler. Lay a straight wire between the solid marks and strip to the dashed marks. Use a ruler for pieces too long for the sheet. For leads off the board, the listed length is a minimum. Check the fit in the case before cutting.</li>
+            <li><strong>Bare wire for solder paths</strong> adds a separate 1:1 cutting guide for bare wire. Leave it unchecked if you use solder alone. Two-hole solder bridges need no wire and are always left out.</li>
+            <li><strong>True size, 1:1:</strong> the top and the solder side at 2.54 mm from hole to hole, to lay your parts on or tape to the board while you solder. Line up the holes first, as edge margins can vary. Print at 100% (Actual size). Measure the 50 mm bar on each page with a ruler to check the scale. If it isn't 50 mm, open Export PDF again, type what it measured in <strong>The 50 mm bar measured</strong>, and print with the same settings: the 1:1 pages then come out at the right size. These pages crop the picture at the board edge. Other views include any parts that extend past it.</li>
           </ul>
           <p>
             Pick <strong>A4</strong> or <strong>US Letter</strong> paper (it starts on the one used where
             you are). It opens your browser's print dialog: print it, or choose <strong>Save as PDF</strong>
-            as the printer to get the PDF. Your choices are remembered for next time.
+            as the printer to get the PDF. On a black and white printer, set <strong>Board pictures</strong> to
+            <strong>Black &amp; white</strong>: the board is drawn white, with its wires black, its solder
+            grey, larger labels and thick lines that print well on any printer, so what you're building stands out, and it takes less ink. The circuit view keeps its colours. Your choices are remembered for next time.
           </p>
           <figure class="hero-shot tour-clip">
             <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Component list and PDF</span></div>
@@ -1312,6 +1486,63 @@
             Sheets or a supplier's order form. <strong>PDF / Print</strong> prints it as shown, each
             part with its icon, and the shopping list with a box to tick for each part; choose
             <strong>Save as PDF</strong> as the printer for a PDF.
+          </p>
+          <h3 id="wire-lengths">Wire lengths</h3>
+          <p>
+            <strong>Wire lengths</strong>, the Component List's third view, lists every piece of wire to
+            cut, so you can cut them all before you start: which wire it is (by its end holes, as the
+            build guide names it), its colour and gauge, the length to cut, how much insulation to strip off
+            each end, and its length from hole to hole. Totals above the table show how much wire you need
+            in each colour and gauge. Click a wire to find it on the board; selecting a wire on the board shows its length
+            beside it, above the board, too.
+          </p>
+          <ul>
+            <li>A wire is measured along its route, hole to hole (2.54 mm apart), with about 1 mm more for each wire or pin it has to rise over.</li>
+            <li>A wire link on the component side gets 4 mm more at each end, stripped, to go down through its hole and be soldered underneath, so its insulation runs from hole to hole. A link on the copper side is tacked onto the joints: strip 2 mm. Bare wire runs 1 mm on past its end holes, onto their joints. Solder bridges are only solder, so they aren't listed.</li>
+            <li>On a breadboard, each end goes 7 mm down into its contact.</li>
+            <li>A wire off the board, to a part on the case, is measured as drawn: cut it longer, to reach the part where it really sits. Strip 5 mm for a part's pin, 5 mm for a screw terminal and 2 mm to crimp into a plug.</li>
+            <li><strong>Download CSV</strong> and <strong>PDF / Print</strong> work here too, the printout with a box to tick as each piece is cut. The <a href="#export-pdf">project PDF</a> and the page a <a href="#saving">view link</a> opens have the same list.</li>
+          </ul>
+        </section>
+
+        <section id="publish">
+          <h2>Publish your build</h2>
+          <p>
+            <strong>File › Publish Build…</strong> (also in <strong>Share</strong>, and at the end of the
+            <a href="#build-mode">build guide</a>) gives your board a page of its own among the
+            <a href="https://builds.perfboarddesigner.com/">community builds</a>: your photos and your
+            story, with the board in 3D, its wiring, its parts list, its wire lengths and its build steps
+            made for you from the project. People light up its LEDs to say what they think, and can open
+            a copy to build it themselves.
+          </p>
+          <figure class="hero-shot">
+            <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><span class="shot-label">Publish your build</span></div>
+            <img src="../images/publish-build.webp" width="1080" height="810" loading="lazy" decoding="async"
+                 alt="The Publish your build dialog with an LM386 amplifier: its pictures, title, one-line summary and story on the left, and on the right the card it becomes in the gallery with a checklist of what it needs" />
+            <figcaption>The words start from your project's name and description. The card on the right shows how it will look.</figcaption>
+          </figure>
+          <ol>
+            <li><strong>Add photos</strong> of the real thing: drop them anywhere on the dialog, paste them, or pick up to six. The first is the cover. The board's 3D picture is there already; <strong>Turn it</strong> picks its best side.</li>
+            <li><strong>Say what it is:</strong> a title and one line for the gallery and search results.</li>
+            <li><strong>Tell its story:</strong> how it works, what went wrong, what you'd do differently. It takes the same Markdown as a <a href="#description">description</a>, and a part's name, like <code>R1</code> or <code>U1.8</code>, lights it up on the page's picture of the board.</li>
+            <li><strong>Sign in and publish it.</strong> You choose the name shown with your builds. Your Google name and email never are.</li>
+          </ol>
+          <p>
+            A build needs a photo of it, or a few sentences about it if nobody has soldered it yet.
+            What you write is kept in this browser until you publish, so you can close the dialog and
+            come back to it.
+          </p>
+          <h3 id="publish-after">After you publish</h3>
+          <ul>
+            <li>The link works right away, for anyone you send it to. A new build joins the gallery and search engines once it's been checked, which usually takes a maintainer's quick look.</li>
+            <li><strong>File › My Builds…</strong> has all your builds: the reactions they've had, how often they were read and copied, and <strong>Edit</strong> and <strong>Delete</strong>. When there are new reactions, your initial at the top right shows how many.</li>
+            <li>The page keeps its own copy of the board, so what you change in the project afterwards doesn't show there. To bring it up to date, open the project, choose <strong>File › Publish Build…</strong> again and save the changes with <strong>Update the board too</strong> on. The link stays the same.</li>
+            <li>Whoever opens a copy of your board gets a project of their own, with your name and a link back to your page in its description.</li>
+          </ul>
+          <p>
+            <a href="https://builds.perfboarddesigner.com/rules/">What belongs here</a> says what makes a
+            good post, and what doesn't belong. For a board you only want to show a few people, use a
+            <a href="#saving">share link</a> instead.
           </p>
         </section>
 
@@ -1340,7 +1571,8 @@
                 <tr><th scope="col">Keys</th><th scope="col">What it does</th></tr>
               </thead>
               <tbody>
-                <tr><td><kbd>/</kbd></td><td>Search components</td></tr>
+                <tr><td><kbd>A</kbd></td><td>Add a part to the active drawing</td></tr>
+                <tr><td><kbd>/</kbd></td><td>Search the parts catalog</td></tr>
                 <tr><td><kbd>W</kbd></td><td>Turn the wire tool on or off</td></tr>
                 <tr><td><kbd>S</kbd></td><td>Turn the solder path tool on or off</td></tr>
                 <tr><td><kbd>E</kbd></td><td>Pick the eraser tool</td></tr>
@@ -1371,6 +1603,7 @@
                 <tr><td><kbd>B</kbd></td><td>Show or hide the solder side</td></tr>
                 <tr><td><kbd>3</kbd></td><td>Show the board in 3D, or flat again</td></tr>
                 <tr><td><kbd>V</kbd></td><td>Turn the circuit view on or off</td></tr>
+                <tr><td><kbd>X</kbd></td><td>See through chips and modules, or show them solid again</td></tr>
                 <tr><td><kbd>G</kbd></td><td>Turn build mode on or off: the board a step at a time as you build it</td></tr>
                 <tr><td><kbd>←</kbd> <kbd>→</kbd> in build mode</td><td>The step before or after</td></tr>
                 <tr><td><kbd>Space</kbd> + drag</td><td>Pan the board with any tool</td></tr>
@@ -1455,11 +1688,15 @@
             </details>
             <details>
               <summary>Can I share a board without an account?</summary>
-              <p>Yes. File › Share Link makes a link that carries the whole board. Whoever opens it gets their own copy as a new project. No account is needed.</p>
+              <p>Yes. Choose Share › Self-contained to put the whole board in the link. Whoever opens it gets their own copy as a new project. No account is needed.</p>
             </details>
             <details>
-              <summary>Where can I ask a question or show my build?</summary>
-              <p>On the <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Perfboard Designer Discord server</a> (Help › Join the Discord in the editor): show your boards and builds, ask about circuits, layouts and soldering, and suggest features. Bugs can go there or on <a href="https://github.com/MaurerKrisztian/perfboard-designer/issues" target="_blank" rel="noopener">GitHub</a>.</p>
+              <summary>How do I show my build to other people?</summary>
+              <p>Choose File › Publish Build… in the editor. Your board gets a page of its own among the <a href="https://builds.perfboarddesigner.com/">community builds</a>, with your photos and story, the board in 3D, its parts list and its build steps. Others can react to it and open a copy to build it too. Publishing needs a free account. <a href="#publish">More on publishing a build</a>.</p>
+            </details>
+            <details>
+              <summary>Where can I ask a question?</summary>
+              <p>On the <a href="https://discord.gg/tYYMgDhYC2" target="_blank" rel="noopener">Perfboard Designer Discord server</a> (Help › Join the Discord in the editor): ask about circuits, layouts and soldering, show what you're working on, and suggest features. Bugs can go there or on <a href="https://github.com/MaurerKrisztian/perfboard-designer/issues" target="_blank" rel="noopener">GitHub</a>.</p>
             </details>
           </div>
         </section>
@@ -1483,6 +1720,7 @@
       <a href="../">Home</a>
       <a href="../app/">Designer</a>
       <a href="../learn/">Learn</a>
+      <a href="https://builds.perfboarddesigner.com/">Community builds</a>
       <a href="../mcp-server/">MCP server</a>
       <a href="../contributors/">Contributors</a>
       <a href="https://github.com/MaurerKrisztian/perfboard-designer" target="_blank" rel="noopener">GitHub</a>

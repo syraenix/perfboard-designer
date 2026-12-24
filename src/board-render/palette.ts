@@ -7,8 +7,6 @@
 export const PAD_RADIUS = 10.5;
 export const HOLE_RADIUS = 6.3;
 
-export const COPPER_COLOR = "#b7733b";
-export const HOLE_COLOR = "#0a170b";
 // Solder: in each hole that gets some, and the blobs of the solder side view.
 export const SOLDER_COLOR = "#d6dbe1";
 export const SOLDER_EDGE = "#1e293b";
@@ -19,10 +17,18 @@ export const SOLDER_JOINT_RADIUS = PAD_RADIUS + 1.5;
 export const SOLDER_PATH_WIDTH = 9;
 
 
+// A two-lead part's leads, a stripboard's cuts and the square round pin 1 on the solder side.
+export const LEAD_COLOR = "#cbd5e1";
+export const CUT_COLOR = "#ef4444";
+export const PIN1_SQUARE_COLOR = "#fbbf24";
+
+// The edges either side of a wire where it goes over something it doesn't join.
+export const OVER_EDGE_COLOR = "#0b1120";
+
 // What's selected, and the edge of a selected part.
 export const SELECTION_COLOR = "#38bdf8";
 
-export const DEFAULT_WIRE_WIDTH = 4;
+export {DEFAULT_WIRE_WIDTH} from "../project-file/wire-gauge";
 export const DEFAULT_WIRE_COLOR = "#777676";
 
 // Light text with a dark halo, readable over the board, wires and bodies alike.

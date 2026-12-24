@@ -3,17 +3,19 @@ import {PIN_TILE_HALF} from "../../parts/advanced-component-definitions";
 import {catalogDefinitionFor} from "../../parts/custom-parts";
 import {isInlineThree, symbolReversed} from "../../parts/part-symbols";
 import {rotateOffset} from "../../parts/rotate-offset";
-import {GRID_PITCH_PX, gridToPx} from "../../project-file/grid";
+import {UPRIGHT_FACE_MM, UPRIGHT_PIN_TIP_MM} from "../../parts/part-geometry";
+import {GRID_PITCH_PX, HOLE_PITCH_MM, gridToPx} from "../../project-file/grid";
 import {SavedAdvancedComponent} from "../../project-file/project-file";
 import {Painter, Point, ShapeStyle} from "../painter/painter";
 import {GHOST_DASH, GHOST_OPACITY, LABEL_HALO, SELECTION_COLOR} from "../palette";
 import {AdvancedGeometry, advancedPartGeometry, boundingRect, Rect} from "./advanced-geometry";
+import {drawGlassName} from "./glass-name";
 import {labelText, PartArtist, PartLook} from "./part-artist";
 import {drawPinMark, PIN1_COLOR, PIN1_MARKER_RADIUS, PIN_COLOR, PIN_MARKER_RADIUS} from "./pin-mark";
 import {drawInlineThree} from "./symbols/inline-three";
 import {drawBox, drawBoxName, drawFootprint} from "./symbols/part-box";
 import {symbolPaint, withGhost} from "./symbols/symbol-style";
-import {drawTwoTerminal} from "./symbols/two-terminal";
+import {drawFourPinButton, drawTwoTerminal} from "./symbols/two-terminal";
 
 // Fixed-pin parts (pots, transistors, switches, header pins…): pin markers, the body (its outline
 // or a box around the pins), the part's icon on it, and the pin numbers.
@@ -97,7 +99,10 @@ function drawTiledPins(painter: Painter, g: AdvancedGeometry, rotation: number, 
       stroke: {paint: SELECTION_COLOR, width: look.selected ? 3 : 2, ...(look.ghost ? {dash: GHOST_DASH} : {})},
     });
   }
-  for (const label of shownPinLabels(g, rotation)) drawPinLabel(painter, label);
+  for (const label of shownPinLabels(g, rotation)) {
+    if (look.fromBelow) painter.group({flipX: 2 * label.at.x}, () => drawPinLabel(painter, label));
+    else drawPinLabel(painter, label);
+  }
 }
 
 // How big the icon is drawn, in the part's unrotated frame.
@@ -127,6 +132,48 @@ function drawSpreadLeads(painter: Painter, g: AdvancedGeometry) {
   if (g.def.iconFile === "transistor.svg" && g.shaded.length) {
     painter.line(g.pins, {paint: "#959da5", width: 5});
   }
+}
+
+// From above, show the row, the PCB edge and the depth of the components
+// on its front. Keep the name readable when the pin row runs vertically.
+function drawUpright(painter: Painter, g: AdvancedGeometry, part: SavedAdvancedComponent, look: PartLook) {
+  const body = g.def.uprightBody;
+  if (!g.upright || !body) return;
+  const {left, right, direction} = g.upright;
+  const pitch = GRID_PITCH_PX;
+  const mm = pitch / HOLE_PITCH_MM;
+  const width = (right - left) * pitch;
+  const face = UPRIGHT_FACE_MM * mm;
+  const depth = face + body.depthMm * mm;
+  const bodyWidth = body.widthMm * mm;
+  const bodyLeft = (left + right) * pitch / 2 - bodyWidth / 2;
+  const wire = part.mounting === "wire-legs";
+  painter.group({translate: [g.pins[0].x, g.pins[0].y], rotate: part.rotation * Math.PI / 180}, () => {
+    const strip = (x: number, start: number, end: number, w: number, fill: string) =>
+      painter.rect(x, direction > 0 ? start : -end, w, end - start, {fill}, 2);
+    strip(left * pitch, pitch / 2, face, width, g.def.bodyColor ?? BODY_COLOR);
+    strip(left * pitch, face - 3, face, width, "rgba(255,255,255,0.32)");
+    for (const {dx} of g.def.pinOffsets) {
+      const x = dx * pitch;
+      const half = pitch / 2 - 1;
+      const pin = wire ? PIN_COLOR : TILE_PAD_COLOR;
+      if (!wire) strip(x - half, -half, half, 2 * half, TILE_BODY_COLOR);
+      strip(x - 5, -5, pitch / 2, 10, pin);
+      strip(x - 5, face, UPRIGHT_PIN_TIP_MM * mm, 10, pin);
+      painter.circle(x, 0, 5, {fill: dx === 0 ? PIN1_COLOR : PIN_COLOR});
+    }
+    strip(bodyLeft, face, depth, bodyWidth, body.color ?? "#272d36");
+    strip(bodyLeft, face, face + 4, bodyWidth, "rgba(0,0,0,0.28)");
+    strip(bodyLeft, depth - 4, depth, bodyWidth, "rgba(255,255,255,0.32)");
+  });
+  painter.group({translate: [g.iconAnchor.x, g.iconAnchor.y], rotate: part.rotation % 180 ? -Math.PI / 2 : 0}, () => {
+    painter.text(g.def.fallbackLabel, 0, 0, {font: {family: "sans", size: 15, weight: 700},
+      color: "#fff", align: "center", baseline: "middle", maxWidth: width - 8});
+  });
+  if (look.selected || look.ghost) drawBodyShape(painter, g, {
+    stroke: {paint: SELECTION_COLOR, width: 3, ...(look.ghost ? {dash: GHOST_DASH} : {})},
+  });
+  for (const label of shownPinLabels(g, part.rotation)) drawPinLabel(painter, label);
 }
 
 function drawBody(painter: Painter, g: AdvancedGeometry, rotation: number, look: PartLook) {
@@ -161,7 +208,7 @@ function drawBody(painter: Painter, g: AdvancedGeometry, rotation: number, look:
       drawn = painter.image(icon, -w / 2, -h / 2, w, h);
     });
   }
-  if (!drawn) {
+  if (!drawn && !look.glass) {
     painter.text(def.fallbackLabel, g.iconAnchor.x, g.iconAnchor.y, {
       font: {family: "sans", size: def.noIcon ? 13 : 11, weight: 700}, color: "#ffffff", align: "center", baseline: "middle",
       // A user-made part's name is as long as its maker wrote it: kept within the body.
@@ -180,7 +227,7 @@ function drawBody(painter: Painter, g: AdvancedGeometry, rotation: number, look:
 // all its pins as the realistic drawing does; a symbol shows only the names this board gives them.
 function drawSymbol(painter: Painter, part: SavedAdvancedComponent, look: PartLook) {
   const g = advancedPartGeometry(part);
-  if (!g || g.pins.length === 0) return;
+  if (!g) return;
   const paint = symbolPaint(look);
   const symbol = g.def.symbol;
   const selected = !!look.selected;
@@ -189,6 +236,10 @@ function drawSymbol(painter: Painter, part: SavedAdvancedComponent, look: PartLo
   if (symbol && isInlineThree(symbol)) {
     drawFootprint(painter, g.outline, g.bodyRect, paint, selected);
     drawn = drawInlineThree(painter, symbol, g.pins, part.rotation, paint);
+  } else if (symbol === "push-button" && g.pins.length === 4) {
+    drawFootprint(painter, g.outline, g.bodyRect, paint, selected);
+    drawFourPinButton(painter, g.pins, paint);
+    drawn = true;
   } else if (symbol && g.pins.length === 2) {
     drawFootprint(painter, g.outline, g.bodyRect, paint, selected);
     // Up to twice its size in a body over two holes across: a battery holder, a buzzer.
@@ -202,7 +253,7 @@ function drawSymbol(painter: Painter, part: SavedAdvancedComponent, look: PartLo
     if (g.def.perPinIcon) drawBox(painter, [], boundingRect(g.pins, PIN_TILE_HALF * GRID_PITCH_PX), paint);
     else drawBox(painter, g.outline, g.bodyRect, paint);
     // A part of the user's own by its own name: one in a catalog package keeps the package's label.
-    if (!g.def.perPinIcon) drawBoxName(painter, part.custom ? g.def.name : g.def.fallbackLabel, g.bodyRect, g.iconAnchor, selected, g.pins);
+    if (!g.def.perPinIcon && !look.glass) drawBoxName(painter, part.custom ? g.def.name : g.def.fallbackLabel, g.bodyRect, g.iconAnchor, selected, g.pins);
     for (const label of shownPinLabels(g, part.rotation)) drawPinLabel(painter, label);
     return;
   }
@@ -222,11 +273,26 @@ export const advancedArtist: PartArtist<SavedAdvancedComponent> = {
 
   draw(painter, part, look) {
     const g = advancedPartGeometry(part);
-    if (!g || g.pins.length === 0) return;
+    if (!g) return;
     painter.group(look.ghost ? {opacity: GHOST_OPACITY} : {}, () => {
       if (g.def.perPinIcon) drawTiledPins(painter, g, part.rotation, look);
+      else if (g.upright) drawUpright(painter, g, part, look);
       else drawBody(painter, g, part.rotation, look);
     });
+  },
+
+  // The board's Labels print its ref below it already. An upright module's body is too thin for a name.
+  drawGlassText(painter, part, look) {
+    const g = advancedPartGeometry(part);
+    if (!g) return;
+    for (const label of shownPinLabels(g, part.rotation)) drawPinLabel(painter, label);
+    if (g.upright) return;
+    drawGlassName(painter, [look.showRef ? "" : part.ref, g.def.name].filter(Boolean).join(" "), g.bodyRect, g.pins);
+  },
+
+  drawOutline(painter, part, stroke) {
+    const g = advancedPartGeometry(part);
+    if (g) drawBodyShape(painter, g, {stroke});
   },
 
   // Each pin marked, so the pins show where the body covers them: a blue ring with the pin's dot
@@ -240,7 +306,7 @@ export const advancedArtist: PartArtist<SavedAdvancedComponent> = {
   // The body as drawn: a pin block's tiles, the outline, or the box round the pins.
   covers(part) {
     const g = advancedPartGeometry(part);
-    if (!g || g.pins.length === 0) return () => false;
+    if (!g) return () => false;
     if (g.def.perPinIcon) {
       const half = PIN_TILE_HALF * GRID_PITCH_PX;
       return p => g.pins.some(pin => Math.abs(p.x - pin.x) < half && Math.abs(p.y - pin.y) < half);

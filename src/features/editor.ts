@@ -5,25 +5,29 @@ import {redrawCanvas} from "./draw-canvas";
 import {attachMouseInput} from "./select";
 import {attachTouchInput} from "./board-touch";
 import {attachHover} from "./hover";
-import {attachWheelZoom, keepFitAsMarginChanges, watchDevicePixelRatio} from "./zoom";
+import {attachWheelZoom, fitToScreen, keepFitAsMarginChanges, watchDevicePixelRatio} from "./zoom";
 import {listenForShortcuts} from "./shortcut-keys";
 import {registerEditorShortcuts} from "./keyboard-shortcuts";
 import {listenForWireDragKeys} from "./wire-drag";
 import {restorePartLabels} from "./part-labels";
 import {restoreRatsnest} from "./ratsnest-view";
 import {restoreAutorouteSettings} from "./autoroute";
+import {restoreAutoplaceSettings} from "./autoplace";
 import {restoreBoardStyle} from "./board-style";
 import {trackSolderSide} from "./solder-view";
 import {restoreBoard3d, trackBoard3d} from "./board-3d/board-3d";
 import {trackBoardNets} from "./board-nets";
 import {trackBuildMode} from "./build-mode";
+import {trackSeeThrough} from "./see-through";
 import {listenForPlannedPlacements} from "./parts-to-place";
+import {DEFAULT_PERFBOARD_GRID} from "../project-file/board-size";
 import {createDotGrid} from "./project/resize-grid";
 import {startProjects} from "./project/current-project";
 import {startOpeningSharedLinks} from "./project/open-shared-link";
 import {startAccount} from "./account/account";
 import {startSchematicEditor} from "./schematic/schematic-editor";
 import {trackLayouts} from "./layouts";
+import {trackBuildPosts} from "./build-posts/build-posts";
 
 // The editor core's two entry points for the UI (src/ui/). Everything else the UI does goes through
 // the functions of the feature modules, and it hears about changes through editor-events.ts.
@@ -56,20 +60,24 @@ export function startEditor() {
   restorePartLabels();
   restoreRatsnest();
   restoreAutorouteSettings();
+  restoreAutoplaceSettings();
   restoreBoardStyle();
   restoreBoard3d();
   watchDevicePixelRatio();
   keepFitAsMarginChanges();
-  createDotGrid(10, 10);
+  createDotGrid(DEFAULT_PERFBOARD_GRID.cols, DEFAULT_PERFBOARD_GRID.rows);
   trackSolderSide();
   trackBoard3d();
   trackBoardNets();
   trackLayouts();
   trackBuildMode();
+  trackSeeThrough();
   listenForPlannedPlacements();
   // Before the projects, so a first project made then is kept in the signed-in account too.
   startAccount();
+  trackBuildPosts();
   startProjects();
+  requestAnimationFrame(() => fitToScreen(true));
   startOpeningSharedLinks();
   redrawCanvas();
   document.documentElement.dataset.editorReady = "true";

@@ -1,3 +1,6 @@
+import {cornerHole} from "../project-file/mounting-holes";
+import {mountDot} from "./spacer-mounts";
+import {DEFAULT_APPEARANCES} from "../project-file/board-appearance";
 import {HistoryState} from "../state/HistoryState";
 import type {Part} from "../interfaces/placed-part.interface";
 import type {IDot} from "../interfaces/dot.interface";
@@ -8,8 +11,10 @@ import {LineState} from "../state/LineState";
 import {PartState} from "../state/PartState";
 import {ViewState} from "../state/ViewState";
 import {SelectionState} from "../state/SelectionState";
+import {SeeThroughState} from "../state/SeeThroughState";
 import {NetHighlightState} from "../state/NetHighlightState";
 import {AutorouteState} from "../state/AutorouteState";
+import {AutoplaceState} from "../state/AutoplaceState";
 import {GridConfig} from "../state/GridConfig";
 import {HeldLayout, LayoutContents, LayoutState} from "../state/LayoutState";
 import type {LayoutEntries, LayoutKind} from "../project-file/layouts";
@@ -24,7 +29,7 @@ import {applyCanvasResolution} from "./canvas-sizing";
 import {setBoardSetup} from "./board-type";
 import {resetInteraction} from "./reset-interaction";
 import {requestRedraw} from "./redraw-request";
-import {applyPartFacts, partFacts, sameFacts} from "./part-facts";
+import {applyPartFacts, factsFor, partFacts, sameFacts} from "./part-facts";
 import {reportUsage} from "./analytics";
 import {onRedraw} from "./draw-canvas";
 
@@ -74,10 +79,17 @@ export function layoutFromEntries(entries: LayoutEntries): LayoutContents {
   const parts: Part[] = [
     ...entries.placedIcs.map(entry => partFromEntry({kind: "ic", entry}, dotAt)),
     ...entries.placedStandardComponents.map(entry => partFromEntry({kind: "standard-component", entry}, dotAt)),
-    ...entries.placedAdvancedComponents.map(entry => partFromEntry({kind: "advanced-component", entry}, dotAt)),
+    ...entries.placedAdvancedComponents.map(entry => {
+      const mount = entry.cornerMount && cornerHole(board, entry.at);
+      return partFromEntry({kind: "advanced-component", entry}, mount ? () => mountDot(mount) : dotAt);
+    }),
   ];
   return {
-    setup: {type: board.type, strips: board.type === "stripboard" ? board.strips : "horizontal"},
+    setup: {
+      type: board.type, strips: board.type === "stripboard" ? board.strips : "horizontal",
+      appearances: board.type !== "breadboard" && board.appearance
+        ? {...DEFAULT_APPEARANCES, [board.type]: board.appearance} : DEFAULT_APPEARANCES,
+    },
     breadboardSize,
     offBoardSpace: space,
     ...(board.type !== "breadboard" && board.holeNames ? {holeNames: board.holeNames} : {}),
@@ -103,10 +115,11 @@ export function putLayout(layout: LayoutContents) {
   Canvas.gridWidth = layout.gridWidth;
   Canvas.gridHeight = layout.gridHeight;
   DotState.dots = layout.dots;
-  DotState.hoverDot = undefined;
+  DotState.hoverTarget = undefined;
   LineState.lines = layout.lines;
   LineState.hoverLine = undefined;
   PartState.parts = layout.parts;
+  SeeThroughState.hovered = undefined;
   ViewState.hoverValue = undefined;
   if (Canvas.isAttached) applyCanvasResolution(ViewState.zoom);
 }
@@ -114,10 +127,13 @@ export function putLayout(layout: LayoutContents) {
 // Resize swaps whole grids. Older undo entries still point to the original live objects.
 export function replaceLayout(layout: LayoutContents, record = true) {
   resetInteraction();
-  if (record) HistoryState.record({type: "set", kind: "layout", from: activeLayout(), to: layout});
+  const change = {type: "set", kind: "layout", from: activeLayout(), to: layout} as const;
+  if (record) HistoryState.record(change);
   putLayout(layout);
   NetHighlightState.current = undefined;
   AutorouteState.last = undefined;
+  AutoplaceState.last = undefined;
+  return change;
 }
 
 // Opening a project also resets any view specific to the previous layout.
@@ -164,6 +180,7 @@ export function switchLayout(kind: LayoutKind) {
   putLayout(coming);
   NetHighlightState.current = undefined;
   AutorouteState.last = undefined;
+  AutoplaceState.last = undefined;
   const parts = PartState.parts.filter(part => selected.has(part.instanceId));
   if (parts.length) SelectionState.select(parts, []);
   rememberLayout(kind);
@@ -224,7 +241,8 @@ export function syncHeldParts(): boolean {
   for (const twin of held) {
     const part = here.get(twin.instanceId);
     if (!part || part.kind !== twin.kind) continue;
-    const facts = partFacts(part);
+    // As the twin takes them: its own package where they're the same part.
+    const facts = factsFor(twin, partFacts(part));
     if (sameFacts(partFacts(twin), facts)) continue;
     applyPartFacts(twin, facts);
     changed = true;

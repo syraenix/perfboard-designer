@@ -33,7 +33,7 @@
   --header-height: 3.25rem;
   --rail-width: 4.25rem;
   --panel-width: 18.5rem;
-  --nets-width: 17.5rem;
+  --nets-width: 19rem;
 }
 
 /* Slim scrollbars in the panels' colours. Firefox and current Chromium use the two standard
@@ -348,6 +348,7 @@ button.rail-btn:hover {
   color: var(--silk);
 }
 
+button.rail-btn[aria-expanded="true"],
 button.rail-btn.is-active {
   background-color: var(--copper-wash);
   color: var(--copper-hi);
@@ -673,22 +674,32 @@ svg.tool-icon {
   color: var(--copper-hi);
 }
 
-/* Each thickness beside its name: a short line as thick as the wire. */
+.gauge-selector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.gauge-hint {
+  margin: 0;
+  color: var(--warn);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+/* A short sample beside each wire gauge. */
 .gauge-selector .gauge-btn {
-  gap: 0.45rem;
+  gap: 0.3rem;
+  padding-inline: 0.15rem;
+  white-space: nowrap;
 }
 
 .gauge-line {
   display: block;
   flex-shrink: 0;
-  width: 1.1rem;
+  width: 0.9rem;
   border-radius: 2px;
   background-color: var(--silk-faint);
 }
-
-.gauge-thin { height: 1px; }
-.gauge-normal { height: 3px; }
-.gauge-thick { height: 5px; }
 
 .gauge-btn.active-mode .gauge-line {
   background-color: var(--copper);
@@ -836,6 +847,13 @@ select:focus {
 
 input::placeholder {
   color: var(--silk-faint);
+}
+
+.board-dimensions {
+  color: var(--silk-dim);
+  font-size: 0.82rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The board's size: W and H, each beside its box, on one row with Resize. */
@@ -1243,27 +1261,92 @@ button.board3d-dock-btn.is-on {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
+  justify-content: center;
+  gap: 0.15rem;
   width: 100%;
-  min-height: 2.9rem;
-  padding: 0.35rem 0.6rem 0.35rem 1rem;
+  min-height: 2.5rem;
+  padding: 0.2rem 0.4rem;
   background-color: var(--ink-1);
   border-bottom: 1px solid var(--line);
   container-type: inline-size;
 }
 
-/* Too narrow for the view switches' words (both side panels open on a small window): their icons
-   alone, as on a phone, each named by its tooltip. The view picker gives up its words a little
-   sooner, as it has more of them. */
-@container (max-width: 27rem) {
-  .view-switches .btn-text {
+/* The desktop bars share a height, including the board's inset view picker. */
+.canvas-viewport > .status-bar button.bar-btn {
+  min-height: 1.85rem;
+  min-width: 1.9rem;
+  padding: 0.25rem 0.4rem;
+}
+
+.canvas-viewport > .status-bar .view-picker button.bar-btn {
+  min-height: 1.65rem;
+}
+
+/* Give the controls room before wrapping. Keep the board views labelled longest. */
+@container (width < 69rem) {
+  #boardBar .view-switches .btn-text {
     display: none;
   }
 }
 
-@container (max-width: 44rem) {
-  .view-picker .btn-text {
+@container (width < 55rem) {
+  #boardBar .view-picker .btn-text {
     display: none;
+  }
+}
+
+@container (width < 41rem) {
+  .canvas-viewport > .status-bar .bar-groups {
+    justify-content: center;
+    gap: 0.15rem;
+  }
+
+  .canvas-viewport > .status-bar .bar-group + .bar-group {
+    margin-left: 0;
+    padding-left: 0.15rem;
+  }
+
+  .canvas-viewport > .status-bar .bar-groups button.bar-btn {
+    min-width: 1.6rem;
+    padding-inline: 0.25rem;
+  }
+}
+
+@container (width < 37rem) {
+  #boardBar .btn-text {
+    display: none;
+  }
+
+  #boardBar .status-lead {
+    flex-basis: 7rem;
+  }
+}
+
+@container (width < 32rem) {
+  #boardBar .zoom-level {
+    display: none;
+  }
+}
+
+/* In a split pane the selection already has its own bar. Let an active tool share
+   a line with undo and zoom even when the view picker needs the next line. */
+@container (width < 29.5rem) {
+  .canvas-viewport > #boardBar .bar-groups {
+    display: contents;
+  }
+
+  #boardBar .status-lead.is-quiet {
+    display: none;
+  }
+
+  #boardBar .status-lead {
+    flex-basis: max(7rem, 100% - 9.5rem);
+  }
+}
+
+@container (width < 15rem) {
+  .canvas-viewport > .status-bar .bar-groups button.bar-btn {
+    min-width: 1.5rem;
   }
 }
 
@@ -1271,7 +1354,7 @@ button.board3d-dock-btn.is-on {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  flex: 1 1 14rem;
+  flex: 1 1 9rem;
   min-width: 0;
 }
 
@@ -2306,8 +2389,23 @@ button.catalog-category-row {
   padding: 0 0.4rem;
 }
 
-button.catalog-action {
-  color: var(--copper);
+button.catalog-action,
+button.custom-part-button {
+  background: var(--copper-wash);
+  border-color: var(--copper-line);
+  color: var(--copper-hi);
+  font-weight: 600;
+  font-size: 0.88rem;
+  padding: 0.55rem 0.75rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+button.catalog-action:hover,
+button.custom-part-button:hover {
+  background: var(--copper);
+  border-color: var(--copper);
+  color: var(--copper-ink);
 }
 
 @keyframes catalog-flash {
@@ -3030,6 +3128,13 @@ button.modal-back {
   accent-color: var(--copper);
 }
 
+.mount-orientation button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
 .pdf-paper {
   display: flex;
   align-items: center;
@@ -3042,6 +3147,33 @@ button.modal-back {
 .pdf-paper .board-switch {
   flex: 0 0 auto;
   min-width: 14rem;
+}
+
+.pdf-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--silk-dim);
+  font-size: 0.9rem;
+}
+
+.pdf-bar-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pdf-bar-field span:first-child {
+  flex: 1;
+}
+
+.pdf-bar-field input[type="number"] {
+  width: 5.5rem;
+}
+
+.pdf-bar p {
+  margin: 0;
+  font-size: 0.82rem;
 }
 
 .pdf-section-text {
@@ -3122,6 +3254,55 @@ button.modal-back {
 .part-list-table tbody tr.is-clickable:focus-visible {
   background: var(--ink-2);
   outline: none;
+}
+
+/* The Component List's wire lengths: how much of each kind and colour of wire, over the pieces. */
+.wire-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+
+.wire-totals li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--ink-2);
+  color: var(--silk-dim);
+}
+
+.wire-totals strong {
+  color: var(--silk);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.wire-totals .wire-totals-all {
+  border-color: var(--copper-line);
+  background: var(--copper-wash);
+}
+
+.wire-swatch {
+  display: inline-block;
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+.wire-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .share-card {
@@ -3416,6 +3597,81 @@ button.share-another {
   font-size: 0.8rem;
 }
 
+/* The way to a page of the board's own (src/ui/posts/), its four reactions lit under the pointer. The same
+   in the account dialog, to the builds published. */
+button.share-publish,
+button.account-builds {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  padding: 0.8rem 0.9rem;
+  background: linear-gradient(100deg, rgba(29, 106, 76, 0.55), rgba(29, 106, 76, 0.16));
+  border: 1px solid #1d6a4c;
+  border-radius: var(--radius-m);
+  color: var(--silk);
+  text-align: left;
+  cursor: pointer;
+}
+
+button.share-publish:hover,
+button.account-builds:hover {
+  background-color: transparent;
+  border-color: var(--copper);
+}
+
+.share-publish > span:not(.share-publish-leds),
+.account-builds > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.share-publish > span > span,
+.account-builds > span > span {
+  color: var(--silk-dim);
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.account-builds.has-news > span > span {
+  color: #ffb23a;
+  font-weight: 600;
+}
+
+.share-publish .icon,
+.account-builds .icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--copper-hi);
+}
+
+.share-publish-leds {
+  display: grid;
+  grid-template-columns: repeat(2, 0.7rem);
+  gap: 0.4rem;
+}
+
+.share-publish-leds i {
+  height: 0.7rem;
+  border-radius: 50%;
+  background-color: rgb(var(--glow));
+  box-shadow: 0 0 8px rgb(var(--glow) / 0.55);
+  transition: box-shadow 0.2s;
+}
+
+.share-publish-leds i:nth-child(1) { --glow: 255 178 58; }
+.share-publish-leds i:nth-child(2) { --glow: 74 232 128; }
+.share-publish-leds i:nth-child(3) { --glow: 84 168 255; }
+.share-publish-leds i:nth-child(4) { --glow: 255 92 84; }
+
+.share-publish:hover .share-publish-leds i {
+  box-shadow: 0 0 14px 4px rgb(var(--glow) / 0.75);
+}
+
 /* Beside the links: the description that goes with them, and the project file instead. */
 .share-extras {
   display: flex;
@@ -3438,7 +3694,7 @@ button.share-another {
   flex-shrink: 0;
 }
 
-/* The short links made for this project, one line each. */
+/* Saved links for this project or account. */
 .share-saved {
   display: flex;
   flex-direction: column;
@@ -3495,6 +3751,7 @@ button.share-another {
 
 .share-saved-buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.3rem;
   margin-left: auto;
 }
@@ -3739,6 +3996,10 @@ button.project-menu-btn[aria-expanded="true"] {
 
 .project-menu button.is-danger {
   color: var(--danger);
+}
+
+.project-menu button.is-muted {
+  color: var(--silk-faint);
 }
 
 .project-menu button.is-danger:hover {
@@ -4101,6 +4362,7 @@ button.size-preset.is-on .size-preset-holes {
    signed-in account's initial on a copper pad, ringed while sending and in the warning colour when
    it can't. */
 button.account-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4123,6 +4385,22 @@ button.account-btn.is-syncing {
 
 button.account-btn.has-problem {
   border-color: var(--warn);
+}
+
+/* New reactions to their published builds. */
+.account-news {
+  position: absolute;
+  top: -0.3rem;
+  right: -0.35rem;
+  min-width: 1.05rem;
+  padding: 0 0.25rem;
+  border-radius: 99px;
+  background-color: #ffb23a;
+  box-shadow: 0 0 10px rgba(255, 178, 58, 0.7), 0 0 0 2px var(--ink-1);
+  color: #241500;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.05rem;
 }
 
 .account-initial {
@@ -4149,10 +4427,148 @@ button.account-btn.has-problem {
   max-width: 460px;
 }
 
-.account-google {
+/* Keep the consent banner from covering dialog actions. It returns when the dialog closes. */
+body:has(.modal-card) .pd-consent {
+  display: none;
+}
+
+.signin-card {
+  max-width: 416px;
+  background: radial-gradient(ellipse 75% 48% at 50% 24%, #1c3e30, transparent), var(--ink-1);
+  border-radius: 20px;
+}
+
+.signin-card .modal-header {
+  padding: 1rem 1rem 0;
+  border: none;
+}
+
+.signin-card .modal-title {
+  color: var(--silk-dim);
+  font-size: 0.9rem;
+  letter-spacing: 0.025em;
+}
+
+.signin-card .modal-body {
+  align-items: center;
+  text-align: center;
+  padding: 0.25rem 0 1.35rem;
+  gap: 0.7rem;
+}
+
+.signin-chip {
+  flex: none;
+  width: 100%;
+  background: radial-gradient(circle, #7aaf8e38 1.3px, transparent 1.7px) center / 16px 16px;
+  mask-image: linear-gradient(90deg, transparent, black 19% 81%, transparent);
+}
+
+.signin-card h2 {
+  margin: 0.25rem 0 0;
+  font-size: clamp(1.35rem, 6vw, 1.85rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+
+.signin-card p {
+  margin: 0 1.25rem 0.8rem;
+  max-width: 29ch;
+  color: var(--silk-dim);
+  line-height: 1.4;
+}
+
+.account-google, button.signin-guest {
+  width: min(320px, 85%);
+  min-height: 40px;
+  flex: none;
   display: flex;
+  align-items: center;
   justify-content: center;
-  min-height: 44px;
+}
+
+.account-google > div {
+  width: 100%;
+}
+
+.account-google {
+  position: relative;
+}
+
+.google-loading {
+  position: absolute;
+  pointer-events: none;
+}
+
+.account-google > div:not(:empty) + .google-loading,
+.account-google > div[hidden] + .google-loading {
+  display: none;
+}
+
+button.signin-guest {
+  background: transparent;
+  border-radius: 30px;
+  border-color: #40594e;
+}
+
+button.signin-guest:hover {
+  background: var(--ink-3);
+}
+
+.signin-footer {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.65rem;
+}
+
+.signin-footer button, .signin-footer a {
+  font-size: 0.84rem;
+  line-height: 1.25;
+  color: var(--silk-dim);
+  text-decoration: none;
+}
+
+.signin-footer button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--copper-hi);
+}
+
+.signin-footer a {
+  padding-left: 1rem;
+  border-left: 1px solid var(--line-strong);
+}
+
+.signin-footer :is(button,a):hover {
+  text-decoration: underline;
+}
+
+.share-signin, .projects-sync-tip {
+  display: flex;
+  align-items: center;
+  background: var(--ink-0);
+  border: 1px solid var(--line);
+  padding: 0.85rem;
+  border-radius: var(--radius-m);
+}
+
+.share-signin {
+  text-align: center;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.share-signin .account-google {
+  margin: 0.35rem 0;
+  width: min(320px, 100%);
+}
+
+.projects-sync-tip {
+  justify-content: space-between;
+  color: var(--silk-dim);
+  font-size: 0.9rem;
 }
 
 .share-note.account-small {
@@ -4221,7 +4637,8 @@ button.account-btn.has-problem {
   cursor: pointer;
 }
 
-.account-more .account-actions {
+.account-more .account-actions,
+.account-more .account-links {
   margin-top: 0.6rem;
 }
 
@@ -4594,6 +5011,16 @@ svg.tool-icon {
   gap: 0.45rem;
 }
 
+/* Leave the menus and project name usable when the optional assistant is in the header.
+   The phone layout gives the workspace buttons a separate row. */
+@media (min-width: 1201px) and (max-width: 1480px) {
+  .header-actions:has(#assistantButton) .workspace-switch .btn-label { display: none; }
+}
+
+@media (min-width: 769px) and (max-width: 1120px) {
+  .header-actions:has(#assistantButton) > button:not(#assistantButton) .btn-label { display: none; }
+}
+
 /* A tag on a button's corner for a new feature people should spot ("New"):
    silkscreen white, ringed in the panel's colour so it reads as cut out of what's behind it. */
 button.has-badge {
@@ -4643,6 +5070,12 @@ button.has-badge {
 
 .selection-bar[hidden] {
   display: none;
+}
+
+/* Keep the board actions inside a narrow pane, including in split view. */
+#selectionBar {
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 @keyframes selection-bar-in {
@@ -4824,6 +5257,49 @@ button.ask-chip:hover {
   user-select: none;
 }
 
+/* Unpinned desktop tools open beside the rail without resizing either drawing. */
+#controls.tools-popover {
+  position: fixed;
+  z-index: 45;
+  top: calc(var(--header-height) + 0.5rem);
+  left: calc(var(--rail-width) + 0.5rem);
+  width: 21rem;
+  max-height: calc(100dvh - var(--header-height) - 1rem);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  box-shadow: 0 12px 32px #0006;
+}
+
+.fullscreen-mode #controls.tools-popover {
+  top: 0.5rem;
+  max-height: calc(100dvh - 1rem);
+}
+
+#controls.tools-popover .sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.65rem 0.5rem 1rem;
+  font-weight: 600;
+}
+
+.tools-popover .sheet-close {
+  padding: 0.25rem 0.5rem;
+  background: none;
+  border: none;
+  color: var(--silk-dim);
+}
+
+.tools-popover .sheet-close:hover {
+  background: var(--ink-3);
+  color: var(--silk);
+}
+
+#controls.tools-popover[data-view="add"] > .sidebar-section,
+#controls.tools-popover[data-view="more"] #components {
+  display: none;
+}
+
 /* Phone layout (the media query usePhoneLayout matches: small screens, and touch screens up to a
    tablet's, or held sideways): the board fills the screen between the header and a toolbar along
    the bottom, and the two panels become sheets that slide up over it. */
@@ -4915,6 +5391,8 @@ button.ask-chip:hover {
   #toggleSidebarBtn,
   #toggleShortcutsBtn,
   #canvasFullscreenTrigger,
+  /* In the More sheet instead (ToolModes.tsx). */
+  #seeThroughBtn,
   #zoomInBtn,
   #zoomOutBtn,
   .zoom-level,
@@ -5048,12 +5526,20 @@ button.ask-chip:hover {
     height: 20px;
   }
 
+  /* Keep short selections on one line. Longer ones get two rows of equal touch targets. */
+  #selectionBar button {
+    flex: 1 1 54px;
+    min-height: 48px;
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+
   /* The 3D board's dock sits higher, clear of the selection bar, and its hint under the buttons
      floating over the board. */
   .board3d-dock {
     top: auto;
     right: 8px;
-    bottom: 76px;
+    bottom: 86px;
     transform: none;
   }
 
@@ -5241,6 +5727,7 @@ button.ask-chip:hover {
   #controls[data-view="add"] #toolModeSelector,
   #controls[data-view="add"] #wire,
   #controls[data-view="add"] #board,
+  #controls[data-view="add"] #breadboard,
   #controls[data-view="add"] #components > .section-title,
   #controls[data-view="more"] #components {
     display: none;
@@ -5396,10 +5883,39 @@ button.ask-chip:hover {
   }
 }
 
+@media (max-width: 640px) {
+  #selectionBar:not([hidden]):has(button:nth-of-type(6)) {
+    display: grid;
+    width: min(100% - 12px, 30rem);
+    align-items: stretch;
+  }
+
+  #selectionBar button {
+    min-width: 0;
+  }
+
+  /* With an odd number of buttons the close control gets the last column to itself. */
+  #selectionBar:has(button:nth-of-type(6)) .selection-bar-close:nth-of-type(odd) {
+    grid-column: -2;
+    grid-row: 1 / 3;
+  }
+
+  .board-stage:has(#selectionBar:not([hidden]) button:nth-of-type(6)) .board3d-dock {
+    bottom: 154px;
+  }
+}
+
+/* The eight toolbar buttons share the space left by the four groups and their gaps. */
+@media (max-width: 385px) {
+  .board-stage .bar-groups { gap: 3px; }
+  .board-stage .bar-groups button.bar-btn {
+    min-width: min(40px, (100vw - 56px) / 8);
+    padding-inline: 5px;
+  }
+}
+
 @media (max-width: 355px) {
   .app-header .brand-logo { display: none; }
-  .board-stage .bar-groups { gap: 3px; }
-  .board-stage .bar-groups button.bar-btn { min-width: 36px; padding-inline: 5px; }
   .app-header .header-actions button { padding-inline: 0.35rem; }
   .empty-breadboard .board-switch button { padding-inline: 0.25rem; }
 }

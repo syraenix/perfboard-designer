@@ -1,3 +1,5 @@
+import {cornerName} from "./mounting-holes";
+import {boardMountings} from "./mounting";
 import {GridPos} from "./grid";
 import {holeName} from "./hole-names";
 import {offBoardRefs} from "./off-board";
@@ -5,7 +7,7 @@ import {ProjectFile} from "./project-file";
 import {partPins} from "./pin-positions";
 import {PartKind} from "./part-refs";
 import type {RequiredPart} from "./requirements";
-import {ComponentDefinition, ComponentUnit, getComponentDefinition, ledColorLabel} from "../parts/component-definitions";
+import {COMPONENT_ICON_DIR, ComponentDefinition, ComponentUnit, getIconFile, getComponentDefinition, ledColorLabel} from "../parts/component-definitions";
 import {advancedDefinitionFor} from "../parts/custom-parts";
 import {IC_DEFINITIONS} from "../parts/ic-definitions";
 import {CATALOG_CATEGORIES, CategoryId, getCategoryPath, isCategoryId} from "../parts/catalog-categories";
@@ -17,6 +19,8 @@ import {formatComponentValue, parseComponentValue} from "../parts/component-valu
 // file alone, like the nets, so the editor's Component List and any program reading the file agree.
 
 export interface PartListRow {
+  // A socket or header shares its parent's ref but has its own icon.
+  hardwareIcon?: string;
   ref: string;
   kind: PartKind;
   // What it is, as the catalog names it: "Resistor", "NE555 Timer", "Header Pins (2 × 8)". A part
@@ -31,7 +35,7 @@ export interface PartListRow {
   category?: CategoryId;
   type: string[];
   pins: number;
-  // Pin 1's hole.
+  // Pin 1's hole, or the mounting hole for hardware.
   at: GridPos;
   // Off the board, on the case (off-board.ts): `at` is no hole of the board then.
   offBoard?: boolean;
@@ -42,6 +46,7 @@ export interface PartListRow {
 
 // Parts that are the same thing with the same value, for buying them.
 export interface PartListGroup {
+  hardwareIcon?: string;
   part: string;
   value?: string;
   amount?: number;
@@ -84,12 +89,13 @@ function chipCategory(name: string, category: string | undefined): CategoryId {
 
 // Every placed part, in ref order (R1, R2, R10...).
 export function partList(project: ProjectFile): PartListRow[] {
-  const pinsByRef = new Map(partPins(project).map(part => [part.ref, part.pins]));
+  const partsByRef = new Map(partPins(project).map(part => [part.ref, part]));
   const offBoard = offBoardRefs(project);
   const place = (ref: string) => {
-    const pins = pinsByRef.get(ref) ?? [];
+    const part = partsByRef.get(ref);
+    const pins = part?.pins ?? [];
     const first = pins.find(pin => pin.pin === 1) ?? pins[0];
-    const at = first?.at ?? [0, 0] as GridPos;
+    const at = first?.at ?? part?.mountingHole ?? [0, 0] as GridPos;
     const off = offBoard.has(ref);
     return {pins: pins.length, at, ...(off ? {offBoard: true} : {}), position: off ? "Off the board" : holeName(project.board, at)};
   };
@@ -108,13 +114,46 @@ export function partList(project: ProjectFile): PartListRow[] {
   }
   for (const entry of project.placedAdvancedComponents) {
     const def = advancedDefinitionFor(entry);
+    const location = place(entry.ref);
+    if (entry.cornerMount) location.position = cornerName(entry.at);
+    if (entry.upright) location.position += " (upright)";
+    if (entry.mounting === "bottom" && !location.offBoard && project.board.type !== "breadboard") location.position += " (solder side)";
     const size = def?.gridSizable ? ` (${entry.rows} × ${entry.cols})` : "";
     rows.push({
       ref: entry.ref, kind: "advanced-component", part: def ? `${def.name}${size}` : entry.definitionId,
-      ...valueOf(entry.value, def?.unit), ...kindOf(def?.category), ...place(entry.ref),
+      ...valueOf(entry.value, def?.unit), ...kindOf(def?.category), ...location,
     });
   }
   return rows.sort((a, b) => byRef(a.ref, b.ref));
+}
+
+// Hardware belongs to the placed part. Keep its ref for selection and printed lists,
+// without creating extra parts, pins or requirements in the electrical model.
+export function billOfMaterials(project: ProjectFile): PartListRow[] {
+  const mounts = boardMountings(project);
+  const upright = new Set(project.placedAdvancedComponents.filter(part => part.upright).map(part => part.ref));
+  const chips = new Map(project.placedIcs.map(ic => [ic.ref, ic]));
+  return partList(project).flatMap(row => {
+    const mounting = mounts.get(row.ref);
+    const hardware = (part: string, id: "female-header" | "header-pins"): PartListRow => ({
+      hardwareIcon: COMPONENT_ICON_DIR + getIconFile({id}),
+      ref: row.ref, kind: "advanced-component", part, pins: row.pins,
+      at: row.at, position: row.position, ...kindOf("connectors"),
+    });
+    const ic = chips.get(row.ref);
+    if (mounting === "socket" && ic) {
+      const across = ic.rotation % 180 ? ic.heightPin : ic.widthPin;
+      const spacing = Math.round((across - 1) * 254) / 100;
+      return [row, hardware(`DIP socket (${row.pins} pins, ${spacing} mm rows)`, "female-header")];
+    }
+    if (mounting === "headers" || mounting === "removable") {
+      const size = `2.54 mm, ${row.pins} positions`;
+      const type = upright.has(row.ref) ? "Right-angle male" : "Male";
+      const male = hardware(`${type} header set (${size})`, "header-pins");
+      return mounting === "removable" ? [row, male, hardware(`Female header set (${size})`, "female-header")] : [row, male];
+    }
+    return [row];
+  });
 }
 
 // The rows grouped by part and value (the same amount, or the same text ignoring case): in catalog
@@ -129,6 +168,7 @@ export function groupPartList(rows: PartListRow[]): PartListGroup[] {
       continue;
     }
     groups.set(key, {
+      ...(row.hardwareIcon ? {hardwareIcon: row.hardwareIcon} : {}),
       part: row.part, ...(row.value ? {value: row.value} : {}), ...(row.amount !== undefined ? {amount: row.amount} : {}),
       ...(row.category ? {category: row.category} : {}), type: row.type, refs: [row.ref],
     });
@@ -157,13 +197,14 @@ function csvField(value: string | number): string {
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-function csv(lines: (string | number)[][]): string {
+// Lines of fields as CSV text, quoted where they have to be. The wire lengths' CSV too.
+export function csvText(lines: (string | number)[][]): string {
   return lines.map(line => line.map(csvField).join(",")).join("\r\n") + "\r\n";
 }
 
 // One line per part, holes named as printed on the board ("B2"), or "Off the board".
 export function partListCsv(rows: PartListRow[]): string {
-  return csv([
+  return csvText([
     ["Ref", "Part", "Value", "Type", "Pins", "Position"],
     ...rows.map(row => [row.ref, row.part, row.value ?? "", row.type.join(TYPE_SEPARATOR), row.pins, row.position]),
   ]);
@@ -171,7 +212,7 @@ export function partListCsv(rows: PartListRow[]): string {
 
 // One line per group, with how many and which.
 export function groupedPartListCsv(groups: PartListGroup[]): string {
-  return csv([
+  return csvText([
     ["Qty", "Part", "Value", "Type", "Refs"],
     ...groups.map(group => [group.refs.length, group.part, group.value ?? "", group.type.join(TYPE_SEPARATOR), group.refs.join(" ")]),
   ]);

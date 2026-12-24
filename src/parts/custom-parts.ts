@@ -48,10 +48,10 @@ export const MAX_CUSTOM_PART_SIDE = 40;
 // The body reaches this far past its outermost holes (grid units), as a module's board does.
 const BODY_MARGIN = 0.45;
 
-// Whether a built-in fixed-pin part's package can be a custom part's shape: all but the ones
-// sized when placed (header pins), whose pins aren't fixed.
+// Whether a built-in fixed-pin part's package can be a custom part's shape: it needs electrical
+// pins in fixed positions.
 function isShapeable(def: AdvancedComponentDefinition): boolean {
-  return !def.gridSizable && !def.perPinIcon;
+  return def.pinOffsets.length > 0 && !def.gridSizable && !def.perPinIcon;
 }
 
 // The packages a custom part can take, in catalog order.
@@ -166,7 +166,7 @@ function moduleDefinition(spec: CustomPartSpec): AdvancedComponentDefinition {
   const right = spec.cols - 1 - ax + BODY_MARGIN, bottom = spec.rows - 1 - ay + BODY_MARGIN;
   return {
     id: CUSTOM_PART_ID,
-    category: "modules.custom",
+    category: "modules.custom", breakout: true,
     name: spec.name,
     refPrefix: spec.refPrefix || CUSTOM_REF_PREFIX,
     fallbackLabel: spec.name,

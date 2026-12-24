@@ -5,6 +5,8 @@ import {SceneKit} from "./scene-kit";
 import {buildAudioJack} from "./parts/audio-jack";
 import {buildBattery9v} from "./parts/battery-9v";
 import {buildBindingPost} from "./parts/binding-post";
+import {buildBrassSpacer} from "./parts/brass-spacer";
+import {bodyBounds} from "./parts/part-geometry";
 import {buildBreakoutModule, buildUltrasonicSensor, isBreakoutModule} from "./parts/breakout-module";
 import {buildBridgeRectifier} from "./parts/bridge-rectifier";
 import {buildBuzzer} from "./parts/buzzer";
@@ -31,7 +33,7 @@ import {buildLdr} from "./parts/ldr";
 import {buildLedBargraph} from "./parts/led-bargraph";
 import {buildPanelButton} from "./parts/panel-button";
 import {buildPhoneJack} from "./parts/phone-jack";
-import {buildPushButton} from "./parts/push-button";
+import {buildPushButton, buildTactileSwitch} from "./parts/push-button";
 import {buildRcaJack} from "./parts/rca-jack";
 import {buildRelay} from "./parts/relay";
 import {buildRgbLed} from "./parts/rgb-led";
@@ -52,9 +54,10 @@ import {buildTrimmer} from "./parts/trimmer";
 
 export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, definition: AdvancedComponentDefinition | undefined, offsets: PinOffset[]): Group | null {
   if (!definition) return null;
-  if (isBreakoutModule(part.definitionId)) return buildBreakoutModule(kit, part.definitionId, definition);
+  if (definition.spacerHeightMm) return buildBrassSpacer(kit, definition.spacerHeightMm, bodyBounds(definition).width / 2);
+  if (isBreakoutModule(part.definitionId)) return buildBreakoutModule(kit, part.definitionId, definition, part.mounting === "wire-legs", part.upright);
   switch (part.definitionId) {
-    case "hc-sr04": return buildUltrasonicSensor(kit, definition);
+    case "hc-sr04": return buildUltrasonicSensor(kit, definition, part.mounting === "wire-legs");
     case "bridge-rectifier": return buildBridgeRectifier(kit, definition);
     case "tda2030a":
     case "tda2050":
@@ -99,7 +102,8 @@ export function buildCatalogPart(kit: SceneKit, part: ViewerAdvancedPart, defini
     case "fuse-holder": return buildFuseHolder(kit, definition, part.value);
     case "rotary-encoder": return buildRotaryEncoder(kit, definition);
     case "dc-barrel-jack": return buildDcBarrelJack(kit, definition);
-    case "tactile-6x6": return buildPushButton(kit, definition);
+    case "tactile-6x6":
+    case "tactile-2pin-6mm": return buildTactileSwitch(kit, definition);
     case "latching-switch": return buildLatchingSwitch(kit, definition);
     case "toggle-spdt":
     case "toggle-dpdt": return buildToggleSwitch(kit, definition);

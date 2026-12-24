@@ -1,30 +1,34 @@
 import {netColoring, renderSchematicSvg, solderJoints} from "../../board-render";
 import type {NetColoring, SvgIcons} from "../../board-render";
 import {descriptionHtml} from "../../project-file/description";
+import {boardSizeMm} from "../../project-file/board-size";
 import {breadboardShape} from "../../project-file/breadboard";
-import {breadboardProject, hasLayoutItems, initialLayout, LayoutKind, layoutProject} from "../../project-file/layouts";
+import {breadboardProject, hasLayoutItems, initialLayout, layoutEntries, LayoutKind, layoutProject} from "../../project-file/layouts";
 import {computeNets, isPowerNet, Net, Netlist, pinName} from "../../project-file/nets";
-import {groupPartList, partList} from "../../project-file/part-list";
+import {groupPartList, billOfMaterials} from "../../project-file/part-list";
 import {BoardProblem, checkBoard} from "../../project-file/board-checks";
 import {problemText} from "../../project-file/problem-text";
 import type {ProjectFile} from "../../project-file/project-file";
 import {requiredNetReports} from "../../project-file/requirements";
 import {isSolderPath} from "../../project-file/wire-path";
+import {isSolderBridge} from "../../project-file/wire-lengths";
 import {BuildItem, buildSteps, buildStepView, describeBuildSteps} from "../../project-file/build-order";
-import {BOARD_PRINT_STYLE, boardPicture, boardSizeMm, checkBar, mm, CIRCUIT_VIEW, SOLDER_VIEW, TOP_VIEW, trueSizePicture} from "./print-board";
+import {wireList, wireListSum, wireTotalLength} from "../../project-file/wire-list";
+import {BOARD_PRINT_STYLE, boardPicture, checkBar, mm, CIRCUIT_VIEW, PrintInk, SOLDER_VIEW, TOP_VIEW, trueSizePicture} from "./print-board";
+import {cuttingGuide, CUTTING_GUIDE_STYLE} from "./print-cutting-guide";
 import {escapeHtml, printInFrame} from "./print-frame";
-import {componentTable, IconFor, shoppingTable} from "./print-part-list";
+import {componentTable, IconFor, shoppingTable, wireLengthsHtml} from "./print-part-list";
 import {facts, iconTile, Paper, PAPERS, plural, PRINT_STYLE, tag, today} from "./print-style";
 import {embeddedIcons} from "./embedded-icons";
 import {reportUsage} from "../analytics";
 
 // File › Export PDF: one document about the project, its sections picked in the Export PDF dialog.
 // An overview (the board, its figures and how its checks came out), its description, its schematic,
-// the board from both sides and in the circuit view, the components and the shopping list, its build steps, the nets,
+// the board from both sides and in the circuit view, the components and the shopping list, the wire lengths, its build steps, the nets,
 // the checks, and the board at true size to work from. Everything comes from the project file, as the editor and the MCP server read it. It prints
 // through the browser's own dialog (print-frame.ts), where "Save as PDF" makes the PDF.
 
-export type PdfSection = "overview" | "description" | "schematic" | "breadboard" | "board" | "circuit" | "components" | "shopping" | "build" | "nets" | "checks" | "true-size";
+export type PdfSection = "overview" | "description" | "schematic" | "breadboard" | "board" | "circuit" | "components" | "shopping" | "wires" | "build" | "nets" | "checks" | "cutting-guide" | "bare-wire" | "true-size";
 
 // In the order they're printed, with what the dialog says about each.
 export const PDF_SECTIONS: {id: PdfSection; label: string; description: string}[] = [
@@ -36,9 +40,12 @@ export const PDF_SECTIONS: {id: PdfSection; label: string; description: string}[
   {id: "circuit", label: "Circuit view", description: "Every net in its own colour and the parts as symbols, to check the wiring"},
   {id: "components", label: "Components", description: "Every part with its icon, value and hole"},
   {id: "shopping", label: "Shopping list", description: "Parts grouped by value, with a box to tick for each"},
+  {id: "wires", label: "Wire lengths", description: "Every wire's length to cut and how much to strip, with a box to tick as each is cut"},
   {id: "build", label: "Build steps", description: "The order to solder it in, lowest parts first: a picture and a box to tick for each step"},
   {id: "nets", label: "Nets", description: "Which pins each net joins, to check the build with a meter"},
   {id: "checks", label: "Checks", description: "Short circuits, parts in backwards, missing connections"},
+  {id: "cutting-guide", label: "Wire cutting guide", description: "Insulated wires with strip marks and counts by colour and gauge. Print at 100%."},
+  {id: "bare-wire", label: "Bare wire for solder paths", description: "Optional 1:1 cutting guide if you use bare wire along solder paths."},
   {id: "true-size", label: "True size, 1:1", description: "Top and solder side at 2.54 mm a hole, to lay parts on"},
 ];
 
@@ -48,6 +55,10 @@ export interface ProjectPdf {
   name: string;
   sections: PdfSection[];
   paper: Paper;
+  // How much bigger to draw what's 1:1, for a printer that shrinks the page (printScale()).
+  scale?: number;
+  // "mono" draws the board's pictures for a black and white printer.
+  ink?: PrintInk;
   iconFor: IconFor;
 }
 
@@ -75,14 +86,17 @@ const CIRCUIT_SECTION_EXTRAS = 60;
 // and wires connected to nothing are listed from the nets, as the Nets panel lists them.
 interface Checks {
   problems: BoardProblem[];
+  sharedLeads: BoardProblem[];
   required: ReturnType<typeof requiredNetReports>;
   unconnected: Net[];
   stray: Net[];
 }
 
 function runChecks(project: ProjectFile, netlist: Netlist): Checks {
+  const checks = checkBoard(project, netlist);
   return {
-    problems: checkBoard(project, netlist).filter(problem => problem.level !== "note" && problem.kind !== "loose-pins" && problem.kind !== "stray-wires")
+    sharedLeads: checks.filter(problem => problem.level === "note" && problem.kind === "wire-end-on-pin"),
+    problems: checks.filter(problem => problem.level !== "note" && problem.kind !== "loose-pins" && problem.kind !== "stray-wires")
       .sort((a, b) => Number(b.level === "error") - Number(a.level === "error")),
     required: requiredNetReports(project, netlist.nets),
     unconnected: netlist.nets.filter(net => net.pins.length === 1),
@@ -92,7 +106,7 @@ function runChecks(project: ProjectFile, netlist: Netlist): Checks {
 
 const problemCount = (checks: Checks) =>
   checks.problems.length + checks.required.filter(report => !report.wired).length;
-const noteCount = (checks: Checks) => (checks.unconnected.length ? 1 : 0) + (checks.stray.length ? 1 : 0);
+const noteCount = (checks: Checks) => checks.sharedLeads.length + (checks.unconnected.length ? 1 : 0) + (checks.stray.length ? 1 : 0);
 
 function verdict(checks: Checks, linked: boolean): string {
   const see = linked ? ": see Checks" : "";
@@ -138,7 +152,7 @@ function netsTable(nets: Net[], iconFor: IconFor, coloring?: NetColoring): strin
 // The build guide on paper (src/project-file/build-order.ts): each step with the board as it stands
 // then, what it puts on marked (from below for the copper side's steps), beside a line to tick for
 // each thing, as the editor's build mode lists them.
-function buildSection(project: ProjectFile, icons: SvgIcons, iconFor: IconFor): string {
+function buildSection(project: ProjectFile, icons: SvgIcons, iconFor: IconFor, ink: PrintInk): string {
   const steps = buildSteps(project);
   if (!steps.length) return `<p class="muted">Nothing to build yet.</p>`;
   const texts = describeBuildSteps(steps, project);
@@ -147,11 +161,12 @@ function buildSection(project: ProjectFile, icons: SvgIcons, iconFor: IconFor): 
     const icon = item.kind === "part" || item.kind === "chip" ? iconTile(iconFor(item.ref), true) : `<span class="icon small"></span>`;
     return `<li><span class="tick"></span>${icon}<span><strong>${escapeHtml(text?.name ?? "")}</strong> ${escapeHtml(text?.what ?? "")}${
       text?.where ? `<span class="where">${escapeHtml(text.where)}</span>` : ""}${
+      text?.length ? `<span class="length">${escapeHtml(text.length)}</span>` : ""}${
       text?.tip ? `<span class="tip">${escapeHtml(text.tip)}</span>` : ""}</span></li>`;
   };
   return steps.map((step, index) => {
     const view = buildStepView(project, steps, index);
-    const picture = boardPicture(view.project, {...(step.copperSide ? SOLDER_VIEW : TOP_VIEW), build: {todo: view.todo, sockets: view.sockets}}, icons, `bs${index}-`);
+    const picture = boardPicture(view.project, {...(step.copperSide ? SOLDER_VIEW : TOP_VIEW), build: {todo: view.todo, sockets: view.sockets}}, icons, `bs${index}-`, ink);
     return `<div class="build-step">
       <h3><span class="num">${index + 1}</span>${escapeHtml(step.title)}${step.copperSide ? `<span class="side">from the solder side</span>` : ""}</h3>
       ${step.note ? `<p class="muted note">${escapeHtml(step.note)}</p>` : ""}
@@ -172,6 +187,10 @@ function checksSection(checks: Checks, project: ProjectFile, iconFor: IconFor): 
     const pins = problem.kind === "rails-shorted" || problem.kind === "part-shorted"
       ? `<div class="chips">${problem.pins.map(pin => pinChip(pin, iconFor)).join("")}</div>` : "";
     cards.push(checkCard("bad", escapeHtml(text.title), `<p>${icon}${escapeHtml(text.detail)}</p>${pins}`));
+  }
+  for (const problem of checks.sharedLeads) {
+    const text = problemText(problem, project);
+    cards.push(checkCard("note", escapeHtml(text.title), `<p>${escapeHtml(text.detail)}</p>`));
   }
   const required = checks.required;
   if (required.length) {
@@ -196,20 +215,21 @@ function checksSection(checks: Checks, project: ProjectFile, iconFor: IconFor): 
   return cards.join("");
 }
 
-function trueSizePages(project: ProjectFile, icons: SvgIcons, paper: Paper): {html: string; landscape: boolean} {
-  const {width, height} = boardSizeMm(project.board);
+function trueSizePages(project: ProjectFile, icons: SvgIcons, paper: Paper, scale: number, ink: PrintInk): {html: string; landscape: boolean} {
+  const {width, height, nominal} = boardSizeMm(project.board);
   const area = printableArea(paper);
-  const fitsPortrait = width <= area.width && height <= area.height - TRUE_SIZE_EXTRAS;
-  const fitsLandscape = width <= area.height && height <= area.width - TRUE_SIZE_EXTRAS;
+  const drawn = {width: width * scale, height: height * scale};
+  const fitsPortrait = drawn.width <= area.width && drawn.height <= area.height - TRUE_SIZE_EXTRAS;
+  const fitsLandscape = drawn.width <= area.height && drawn.height <= area.width - TRUE_SIZE_EXTRAS;
   const landscape = !fitsPortrait && fitsLandscape;
   const warning = fitsPortrait || fitsLandscape ? ""
     : `<p class="warning">At ${mm(width)} × ${mm(height)} mm this board is bigger than ${PAPERS[paper].label} paper: print these pages on larger paper, or they'll be cut off.</p>`;
   const page = (title: string, view: typeof TOP_VIEW, prefix: string) => `
     <section class="page true-page${landscape ? " landscape" : ""}">
-      <h2 class="true-title">${title} <span class="muted">· true size, ${mm(width)} × ${mm(height)} mm</span></h2>
+      <h2 class="true-title">${title} <span class="muted">· 1:1, ${mm(width)} × ${mm(height)} mm ${nominal ? "nominal" : "estimated outline"}</span></h2>
       ${warning}
-      ${trueSizePicture(project, view, icons, prefix)}
-      ${checkBar()}
+      ${trueSizePicture(project, view, icons, prefix, scale, ink)}
+      ${checkBar(scale)}
     </section>`;
   return {
     html: page("Top: the component side", TOP_VIEW, "t1-") + page("Solder side, seen from below", SOLDER_VIEW, "t2-"),
@@ -219,18 +239,21 @@ function trueSizePages(project: ProjectFile, icons: SvgIcons, paper: Paper): {ht
 
 // Only the soldered layout has a reverse side and a soldering order.
 export function pdfSections(file: ProjectFile, layout: LayoutKind) {
+  const {wires} = layoutEntries(file, layout);
   return PDF_SECTIONS.filter(({id}) =>
     (id !== "description" || file.description) && (id !== "schematic" || file.schematic)
+    && (id !== "cutting-guide" || wires.some(wire => !isSolderPath(wire)))
+    && (id !== "bare-wire" || wires.some(wire => isSolderPath(wire) && !isSolderBridge(wire)))
     && (id !== "breadboard" || (file.breadboard && hasLayoutItems(file.breadboard)))
     && (layout === "board" || (id !== "board" && id !== "build" && id !== "true-size")));
 }
 
-export function projectDocument({project: file, layout = initialLayout(file), name, sections, paper, iconFor}: ProjectPdf, icons: SvgIcons): string {
+export function projectDocument({project: file, layout = initialLayout(file), name, sections, paper, scale = 1, ink = "color", iconFor}: ProjectPdf, icons: SvgIcons): string {
   const project = layoutProject(file, layout);
   const wanted = new Set(pdfSections(file, layout).map(section => section.id).filter(id => sections.includes(id)));
   const netlist = computeNets(project);
   const checks = runChecks(project, netlist);
-  const rows = partList(project);
+  const rows = billOfMaterials(project);
   const groups = groupPartList(rows);
   const nets = netlist.nets.filter(net => net.pins.length > 1);
   // The circuit view's colours, for its picture's nets to be found in the nets table.
@@ -241,7 +264,7 @@ export function projectDocument({project: file, layout = initialLayout(file), na
   const size = boardSizeMm(board);
   const boardLine = board.type === "breadboard"
     ? `${breadboardShape(board.size).name} breadboard · ${breadboardShape(board.size).tiePoints} holes`
-    : `${board.type === "stripboard" ? "Stripboard" : "Perfboard"} · ${board.cols} × ${board.rows} holes · ${mm(size.width)} × ${mm(size.height)} mm`;
+    : `${board.type === "stripboard" ? "Stripboard" : "Perfboard"} · ${board.cols} × ${board.rows} holes · ${mm(size.width)} × ${mm(size.height)} mm${size.nominal ? "" : " (approx.)"}`;
 
   // Numbered as they come, the overview not counted.
   const order = PDF_SECTIONS.filter(section => wanted.has(section.id) && section.id !== "overview" && section.id !== "true-size");
@@ -264,7 +287,7 @@ export function projectDocument({project: file, layout = initialLayout(file), na
         ...(solderPaths ? [[String(solderPaths), solderPaths === 1 ? "solder path" : "solder paths"] as [string, string]] : []),
         ...(board.type === "breadboard" ? [] : [[String(solderJoints(project).length), "joints"] as [string, string]]),
       ])}
-      <figure class="frame hero">${boardPicture(project, TOP_VIEW, icons, "c-")}</figure>
+      <figure class="frame hero">${boardPicture(project, TOP_VIEW, icons, "c-", ink)}</figure>
       ${contents ? `<ol class="contents">${contents}</ol>` : ""}
     </section>`);
   }
@@ -289,8 +312,8 @@ export function projectDocument({project: file, layout = initialLayout(file), na
   if (wanted.has("board")) {
     parts.push(`<section class="section">
       ${sectionHead(numberOf("board"), "Board", "As the editor draws it: the top with each part's ref, and the solder side as you'll hold it to solder, every joint marked.")}
-      <figure class="frame side"><figcaption>Top · the component side</figcaption>${boardPicture(project, TOP_VIEW, icons, "b1-")}</figure>
-      <figure class="frame side"><figcaption>Solder side · seen from below</figcaption>${boardPicture(project, SOLDER_VIEW, icons, "b2-")}</figure>
+      <figure class="frame side"><figcaption>Top · the component side</figcaption>${boardPicture(project, TOP_VIEW, icons, "b1-", ink)}</figure>
+      <figure class="frame side"><figcaption>Solder side · seen from below</figcaption>${boardPicture(project, SOLDER_VIEW, icons, "b2-", ink)}</figure>
     </section>`);
   }
   if (wanted.has("circuit")) {
@@ -311,10 +334,20 @@ export function projectDocument({project: file, layout = initialLayout(file), na
       ${groups.length ? shoppingTable(groups, iconFor) : `<p class="muted">No parts yet.</p>`}
     </section>`);
   }
+  const guides = order.filter(({id}) => id === "cutting-guide" || id === "bare-wire");
+  const wires = wanted.has("wires") || guides.length ? wireList(project) : [];
+  if (wanted.has("wires")) {
+    parts.push(`<section class="section">
+      ${sectionHead(numberOf("wires"), "Wire lengths", wires.length
+        ? `${plural(wires.length, "piece")} of wire to cut, ${wireTotalLength(wireListSum(wires))} in all, so they're ready before you start. Tick each one as it's cut.`
+        : "Every piece of wire to cut, with how much to strip.")}
+      ${wires.length ? wireLengthsHtml(wires, project.board) : `<p class="muted">No wires to cut.</p>`}
+    </section>`);
+  }
   if (wanted.has("build")) {
     parts.push(`<section class="section">
       ${sectionHead(numberOf("build"), "Build steps", "The order to solder it in, lowest parts first, so the board rests on what you're soldering when you turn it over. Each picture shows the board as it stands at that step, what goes in marked. Tick each line as it's soldered.")}
-      ${buildSection(project, icons, iconFor)}
+      ${buildSection(project, icons, iconFor, ink)}
     </section>`);
   }
   if (wanted.has("nets")) {
@@ -329,8 +362,16 @@ export function projectDocument({project: file, layout = initialLayout(file), na
       ${checksSection(checks, project, iconFor)}
     </section>`);
   }
-  const trueSize = wanted.has("true-size") ? trueSizePages(project, icons, paper) : undefined;
+  const trueSize = wanted.has("true-size") ? trueSizePages(project, icons, paper, scale, ink) : undefined;
   const area = printableArea(paper);
+  for (const {id, label} of guides) {
+    const bare = id === "bare-wire";
+    const pieces = wires.filter(row => (row.length.kind === "bare") === bare);
+    const instructions = bare ? "Tick each length when done." : "Strip to the dashed marks. Tick each colour and gauge when done.";
+    const heading = sectionHead(numberOf(id), label,
+      `${escapeHtml(name)} · ${plural(pieces.length, "piece")}. Align one end with the left mark and cut at the right mark. ${instructions}`);
+    parts.push(cuttingGuide(pieces, area.width, heading, scale));
+  }
   if (trueSize) parts.push(trueSize.html);
 
   return `<!doctype html>
@@ -343,6 +384,7 @@ export function projectDocument({project: file, layout = initialLayout(file), na
   @page wide { size: ${PAPERS[paper].css} landscape; }
   ${PRINT_STYLE}
   ${BOARD_PRINT_STYLE}
+  ${CUTTING_GUIDE_STYLE}
 
   /* The overview has its page; the sections then run on, each well apart. True-size pages are
      pages of their own, as they must be. */
@@ -422,6 +464,7 @@ export function projectDocument({project: file, layout = initialLayout(file), na
   .build-list .tick { flex: none; width: 3.6mm; height: 3.6mm; margin-top: 0.4mm; border: 1.4px solid #5d6b64; border-radius: 0.8mm; }
   .build-list .icon.small { flex: none; }
   .build-list .where { display: block; color: #5d6b64; font-size: 9pt; }
+  .build-list .length { display: block; color: #16201c; font-size: 9pt; font-weight: 600; }
   .build-list .tip { display: block; margin-top: 0.6mm; padding-left: 1.6mm; border-left: 0.6mm solid #d08c4c; color: #7a4518; font-size: 9pt; }
 
   .true-page.landscape { page: wide; }
@@ -434,7 +477,7 @@ export function projectDocument({project: file, layout = initialLayout(file), na
 </head>
 <body>
   ${parts.join("")}
-  ${trueSize ? "" : `<footer><span>${escapeHtml(name)} · ${escapeHtml(today())}</span><span>Made with Perfboard Designer · perfboarddesigner.com</span></footer>`}
+  ${trueSize || guides.length ? "" : `<footer><span>${escapeHtml(name)} · ${escapeHtml(today())}</span><span>Made with Perfboard Designer · perfboarddesigner.com</span></footer>`}
 </body>
 </html>`;
 }

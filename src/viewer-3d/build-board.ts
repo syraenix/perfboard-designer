@@ -1,79 +1,25 @@
 import {
   CircleGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Matrix4,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, Shape, Vector2, Vector3,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Vector2, Vector3,
 } from "three";
-import {BOARD_BOTTOM_Y, BOARD_THICKNESS, BoardFrame, PITCH, SceneKit, SolderedHole, tubeGeometry} from "./scene-kit";
+import {BOARD_BOTTOM_Y, BoardFrame, PITCH, SceneKit, SolderedHole, tubeGeometry} from "./scene-kit";
 import type {StackedWire} from "./wire-stack";
 import {CUT_GAP_PITCH, STRIP_WIDTH_PITCH} from "../project-file/stripboard-geometry";
-import {ViewerBoard, ViewerBoardLayout, ViewerDot, ViewerSolderPath} from "./project-data";
+import {FINISHES, CORNER_MM} from "../board-render";
+import {SavedStripboard} from "../project-file/project-file";
+import {boardAppearance} from "../project-file/board-appearance";
+import {buildStock} from "./board-stock";
+import {HOLE_RADIUS, instanced, PAD_RADIUS, roundedRect, SURFACE_LIFT} from "./board-geometry";
+import {ViewerBoardLayout, ViewerDot, ViewerSolderPath} from "./project-data";
 import {breadboardShape, BreadboardSize} from "../project-file/breadboard";
 import {gridToPx} from "../project-file/grid";
+import {wireGauge} from "../project-file/wire-gauge";
 
-const PERFBOARD_COLOR = "#0e5a27";
-// Stripboards are usually SRBP (paper-based), a warm brown.
-const STRIPBOARD_COLOR = "#7a5230";
-const COPPER_COLOR = "#c98a4f";
-const HOLE_RADIUS = 0.5;
-const PAD_RADIUS = 0.95;
-const CORNER_RADIUS = 1.2;
 // A stripboard's strips and the gap at each cut, the same sizes the editor draws (in mm here).
-// Strips stop just short of the board's rounded edges.
+// Strips stop just short of the grid edges, leaving the board margins bare.
 const STRIP_WIDTH = STRIP_WIDTH_PITCH * PITCH;
 const CUT_GAP = CUT_GAP_PITCH * PITCH;
 const STRIP_END_INSET = 0.4;
-// Lifts pads/holes off the faces they sit on so they don't z-fight with the board.
-const SURFACE_LIFT = 0.015;
-
-function roundedRect(width: number, depth: number, radius: number): Shape {
-  const x = -width / 2, y = -depth / 2;
-  const shape = new Shape();
-  shape.moveTo(x + radius, y);
-  shape.lineTo(x + width - radius, y);
-  shape.quadraticCurveTo(x + width, y, x + width, y + radius);
-  shape.lineTo(x + width, y + depth - radius);
-  shape.quadraticCurveTo(x + width, y + depth, x + width - radius, y + depth);
-  shape.lineTo(x + radius, y + depth);
-  shape.quadraticCurveTo(x, y + depth, x, y + depth - radius);
-  shape.lineTo(x, y + radius);
-  shape.quadraticCurveTo(x, y, x + radius, y);
-  return shape;
-}
-
-function instanced(geometry: CircleGeometry | RingGeometry, material: MeshBasicMaterial | MeshStandardMaterial, positions: Vector3[]): InstancedMesh {
-  const mesh = new InstancedMesh(geometry, material, positions.length);
-  const matrix = new Matrix4();
-  positions.forEach((position, i) => mesh.setMatrixAt(i, matrix.makeTranslation(position.x, position.y, position.z)));
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-function buildSlab(frame: BoardFrame, color: string): Mesh {
-  const geometry = new ExtrudeGeometry(roundedRect(frame.width, frame.depth, CORNER_RADIUS), {depth: BOARD_THICKNESS, bevelEnabled: false, curveSegments: 6});
-  // The shape is drawn in XY and extruded along +z; lay it flat with the top face at y=0.
-  geometry.rotateX(Math.PI / 2);
-  const slab = new Mesh(geometry, new MeshStandardMaterial({color, roughness: 0.78}));
-  slab.receiveShadow = true;
-  return slab;
-}
-
-/** The holes, on both faces, with a copper ring round each on a perfboard (a stripboard's copper
- *  is its strips). */
-function buildPadsAndHoles(frame: BoardFrame, dots: ViewerDot[], padEveryHole: boolean): Group {
-  const group = new Group();
-  const padMaterial = new MeshStandardMaterial({color: COPPER_COLOR, metalness: 1, roughness: 0.38, side: DoubleSide});
-  const holeMaterial = new MeshBasicMaterial({color: "#040604", side: DoubleSide});
-  const padGeometry = new RingGeometry(HOLE_RADIUS, PAD_RADIUS, 24).rotateX(-Math.PI / 2);
-  const holeGeometry = new CircleGeometry(HOLE_RADIUS, 16).rotateX(-Math.PI / 2);
-
-  for (const faceY of [SURFACE_LIFT, BOARD_BOTTOM_Y - SURFACE_LIFT]) {
-    if (padEveryHole) group.add(instanced(padGeometry, padMaterial, dots.map(dot => frame.point(dot.x, dot.y, faceY))));
-    // Holes sit a hair above their pads' plane so the black disc always wins the depth test.
-    const holeY = faceY + Math.sign(faceY || 1) * 0.002;
-    group.add(instanced(holeGeometry, holeMaterial, dots.map(dot => frame.point(dot.x, dot.y, holeY))));
-  }
-  return group;
-}
-
 // The stretches of copper along one strip, as [from, to] in mm along it: the whole strip, minus a
 // gap at each cut.
 function stripRuns(start: number, end: number, cuts: number[]): [number, number][] {
@@ -88,17 +34,19 @@ function stripRuns(start: number, end: number, cuts: number[]): [number, number]
 }
 
 /** A stripboard's copper strips, on its bottom face: one per row (or column) of holes. */
-function buildStrips(frame: BoardFrame, board: Extract<ViewerBoard, {type: "stripboard"}>, dots: ViewerDot[]): Group {
+function buildStrips(frame: BoardFrame, board: SavedStripboard, dots: ViewerDot[]): Group {
   const group = new Group();
-  const material = new MeshStandardMaterial({color: COPPER_COLOR, metalness: 1, roughness: 0.38, side: DoubleSide});
+  const color = FINISHES[boardAppearance(board).finish].metal;
+  const material = new MeshStandardMaterial({color, metalness: 1, roughness: 0.38, side: DoubleSide});
   const y = BOARD_BOTTOM_Y - SURFACE_LIFT;
   const horizontal = board.strips === "horizontal";
   // Each strip runs through one line of holes: a row's y, or a column's x (in canvas pixels).
   const lines = Array.from(new Set(dots.map(dot => horizontal ? dot.y : dot.x)));
-  const halfLength = (horizontal ? frame.width : frame.depth) / 2 - STRIP_END_INSET;
+  const halfLength = (horizontal ? frame.gridWidth : frame.gridDepth) / 2 - STRIP_END_INSET;
 
+  const breaks = board.cuts.map(([col, row]) => ({x: gridToPx(col), y: gridToPx(row)}));
   for (const line of lines) {
-    const cuts = board.cuts
+    const cuts = breaks
       .filter(cut => (horizontal ? cut.y : cut.x) === line)
       .map(cut => horizontal ? frame.x(cut.x) : frame.z(cut.y));
     for (const [from, to] of stripRuns(-halfLength, halfLength, cuts)) {
@@ -116,23 +64,12 @@ function buildStrips(frame: BoardFrame, board: Extract<ViewerBoard, {type: "stri
   return group;
 }
 
-/** The board itself: a rounded slab with a hole at every grid dot, and its copper. A perfboard
- *  has a pad around every hole, on both faces; a stripboard has bare SRBP on top and copper
- *  strips underneath, broken at each cut. */
-export function buildBoard(kit: SceneKit, project: Pick<ViewerBoardLayout, "board" | "dots">): Group {
+/** The substrate, printed markings and metal on a soldered board, or the plastic block. */
+export function buildBoard(kit: SceneKit, {board, dots}: ViewerBoardLayout): Group {
   const {frame} = kit;
-  const {board, dots} = project;
-  const group = new Group();
-  if (board.type === "breadboard") {
-    group.add(buildBreadboard(frame, board.size, dots));
-  } else if (board.type === "stripboard") {
-    group.add(buildSlab(frame, STRIPBOARD_COLOR));
-    group.add(buildStrips(frame, board, dots));
-    group.add(buildPadsAndHoles(frame, dots, false));
-  } else {
-    group.add(buildSlab(frame, PERFBOARD_COLOR));
-    group.add(buildPadsAndHoles(frame, dots, true));
-  }
+  if (board.type === "breadboard") return buildBreadboard(frame, board.size, dots);
+  const group = buildStock(frame, board, dots);
+  if (board.type === "stripboard") group.add(buildStrips(frame, board, dots));
   return group;
 }
 
@@ -145,7 +82,7 @@ const HOLE_SIDE = 1.05;
 
 function buildBreadboard(frame: BoardFrame, size: BreadboardSize, dots: ViewerDot[]): Group {
   const group = new Group();
-  const geometry = new ExtrudeGeometry(roundedRect(frame.width, frame.depth, CORNER_RADIUS), {depth: BREADBOARD_THICKNESS, bevelEnabled: false, curveSegments: 6});
+  const geometry = new ExtrudeGeometry(roundedRect(frame.width, frame.depth, CORNER_MM), {depth: BREADBOARD_THICKNESS, bevelEnabled: false, curveSegments: 6});
   geometry.rotateX(Math.PI / 2);
   const block = new Mesh(geometry, new MeshStandardMaterial({color: BREADBOARD_COLOR, roughness: 0.62}));
   block.receiveShadow = true;
@@ -207,8 +144,7 @@ export function buildSolderPaths(kit: SceneKit, paths: ViewerSolderPath[]): Grou
   return group;
 }
 
-/** A solder fillet on the underside of every hole something was soldered into, and on top the
- *  hole filled with solder, so the joints show from above too (as the editor draws them). Built
+/** A solder fillet on the exposed lead and a filled pad on the other face. Built
  *  last, once every part has registered its holes with the kit. */
 export function buildSolderJoints(kit: SceneKit, holes: SolderedHole[] = Array.from(kit.solderedHoles.values())): Group | null {
   if (holes.length === 0) return null;
@@ -224,11 +160,21 @@ export function buildSolderJoints(kit: SceneKit, holes: SolderedHole[] = Array.f
   const geometry = new LatheGeometry(profile, 20).rotateX(Math.PI);
   const material = new MeshStandardMaterial({color: "#d7dbe0", metalness: 1, roughness: 0.22});
   const group = new Group();
-  group.add(instanced(geometry as unknown as CircleGeometry, material, holes.map(h => new Vector3(h.x, BOARD_BOTTOM_Y - SURFACE_LIFT, h.z))));
   // Just over the hole's black disc (which sits 0.002 above its pad), and a little wider than the
   // hole, so a rim shows round a wire's end or a lead, inside the copper ring.
   const fill = new CircleGeometry(HOLE_RADIUS + 0.25, 24).rotateX(-Math.PI / 2);
-  group.add(instanced(fill, material, holes.map(h => new Vector3(h.x, SURFACE_LIFT + 0.004, h.z))));
+  for (const top of [false, true]) {
+    const face = holes.filter(hole => !!hole.top === top);
+    if (!face.length) continue;
+    const joints = new Group();
+    joints.add(instanced(geometry, material, face.map(h => new Vector3(h.x, BOARD_BOTTOM_Y - SURFACE_LIFT, h.z))));
+    joints.add(instanced(fill, material, face.map(h => new Vector3(h.x, SURFACE_LIFT + 0.004, h.z))));
+    if (top) {
+      joints.scale.y = -1;
+      joints.position.y = BOARD_BOTTOM_Y;
+    }
+    group.add(joints);
+  }
   return group;
 }
 
@@ -236,8 +182,8 @@ export function buildSolderJoints(kit: SceneKit, holes: SolderedHole[] = Array.f
 // though never more than this share of the wire, so a short one keeps some insulation.
 const STRIP_LENGTH = 0.8;
 const MAX_STRIP_SHARE = 0.3;
-// The bare tinned copper inside.
-const CONDUCTOR_RADIUS = 0.26;
+// Keep the original conductor size for custom drawing widths without a known gauge.
+const CUSTOM_CONDUCTOR_RADIUS = 0.26;
 // How far (mm) a lead's bare end goes into a screw terminal's clamp.
 const SCREW_BARE_END = 2.6;
 
@@ -263,14 +209,16 @@ function lineLength(line: Vector3[]): number {
  *  that's a plain bend (`joined`, two wires making one bend in a hole) runs on to the hole's middle
  *  and rounds off there, meeting the other wire's as one bent wire. A lead's end fastened to a
  *  connector (`fitted`) isn't soldered: it comes out of the top of a plug's housing standing on the
- *  pin, or goes into a screw terminal's opening, its bare end in the clamp. Thickness follows the
- *  editor's thin/normal/thick gauges. Meshes: the insulation, the bare ends, and any plugs. */
+ *  pin, or goes into a screw terminal's opening, its bare end in the clamp.
+ *  Meshes: the insulation, the bare ends, and any plugs. */
 export function buildWire(kit: SceneKit, wire: StackedWire): Group {
   const {frame} = kit;
   const group = new Group();
   const conductor = kit.standard("wire-conductor", {color: "#d0d4d8", metalness: 1, roughness: 0.3});
   const insulation = kit.standard(`wire:${wire.color}`, {color: wire.color, roughness: 0.45});
   const {line: points, radius, joined, fitted, onPin} = wire;
+  const gauge = wireGauge(wire.width);
+  const conductorRadius = gauge ? gauge.diameterMm / 2 : CUSTOM_CONDUCTOR_RADIUS;
   const tube = (lines: Vector3[][], r: number, material: MeshStandardMaterial, segments: number) => {
     const mesh = new Mesh(tubeGeometry(lines, r, segments), material);
     mesh.castShadow = true;
@@ -296,18 +244,18 @@ export function buildWire(kit: SceneKit, wire: StackedWire): Group {
   ];
   const isOnPin = (i: number) => ends[i].hole === points[0] ? onPin.from : onPin.to;
   const bare = ends.map(({hole, stripped}, i) => isOnPin(i)
-    ? [stripped, new Vector3(hole.x, stripped.y, hole.z)]
+    ? [stripped, new Vector3(hole.x, wire.bottom ? BOARD_BOTTOM_Y - conductorRadius : stripped.y, hole.z)]
     : [stripped, new Vector3(hole.x, stripped.y, hole.z), new Vector3(hole.x, through, hole.z)]);
   // Into a screw terminal: the bare end on into the clamp.
   for (const end of [fitted.from, fitted.to]) {
     if (end?.kind === "screw") bare.push([end.opening, end.opening.clone().addScaledVector(end.inward, SCREW_BARE_END)]);
   }
-  if (bare.length) group.add(tube(bare, CONDUCTOR_RADIUS, conductor, 8));
+  if (bare.length) group.add(tube(bare, conductorRadius, conductor, 8));
   // A plug on a header's pin, the wire coming out of its top.
   for (const end of [fitted.from, fitted.to]) {
     if (end?.kind !== "plug") continue;
     const material = end.pale ? kit.standard("jst-nylon", {color: "#efe6cc", roughness: 0.6}) : kit.blackPlasticMaterial;
-    group.add(kit.box(end.across, end.top - end.base, end.deep, material, new Vector3(end.at.x, (end.base + end.top) / 2, end.at.z)));
+    group.add(kit.box(end.across, Math.abs(end.top - end.base), end.deep, material, new Vector3(end.at.x, (end.base + end.top) / 2, end.at.z)));
   }
   ends.forEach(({hole}, i) => {
     // Soldered to a lifted part's pin in the air: a bead of solder round the pin there.

@@ -15,6 +15,9 @@ const CATEGORY_LIST = [
   {id: "semiconductors.diodes", parentId: "semiconductors", name: "Diodes"},
   {id: "semiconductors.transistors", parentId: "semiconductors", name: "Transistors"},
 
+  // Surface-mount parts (smd-packages.ts), which go on the copper side rather than through the board.
+  {id: "smd", name: "SMD (solder side)", icon: "🟫", keywords: ["smd", "surface mount", "chip", "1206", "sod-123", "copper side", "solder side"]},
+
   {id: "ics", name: "ICs", icon: "🔲", keywords: ["ic", "chip", "integrated circuit", "dip"]},
   {id: "ics.timers", parentId: "ics", name: "Timers"},
   {id: "ics.logic", parentId: "ics", name: "Logic", keywords: ["gate", "74"]},
@@ -30,6 +33,7 @@ const CATEGORY_LIST = [
   {id: "modules.dev-boards", parentId: "modules", name: "Dev Boards", keywords: ["development board", "microcontroller", "mcu"]},
   {id: "modules.sensors", parentId: "modules", name: "Sensors", keywords: ["sensor", "i2c", "measure"]},
   {id: "modules.wireless", parentId: "modules", name: "Wireless", keywords: ["radio", "rf", "bluetooth", "gps"]},
+  {id: "modules.networking", parentId: "modules", name: "Networking", keywords: ["ethernet", "lan", "network"]},
   {id: "modules.storage", parentId: "modules", name: "Clocks & Storage", keywords: ["rtc", "real time clock", "sd card", "logger"]},
   {id: "modules.power", parentId: "modules", name: "Power", keywords: ["buck", "boost", "charger", "dc-dc", "step down", "step up", "converter"]},
   {id: "modules.motor", parentId: "modules", name: "Motor Drivers & Relays", keywords: ["stepper", "motor", "relay"]},
@@ -43,6 +47,7 @@ const CATEGORY_LIST = [
   {id: "batteries", name: "Batteries", icon: "🔋", keywords: ["battery", "cell", "holder", "power"]},
   {id: "outputs", name: "Relays, Buzzers & Speakers", icon: "🔔", keywords: ["output", "relay", "buzzer", "speaker", "sound"]},
   {id: "motors", name: "Motors & Servos", icon: "⚙️", keywords: ["motor", "servo", "actuator", "robot"]},
+  {id: "hardware", name: "Mounting Hardware", icon: "🔩", keywords: ["mechanical", "fastener"]},
 ] as const;
 
 export type CategoryId = typeof CATEGORY_LIST[number]["id"];

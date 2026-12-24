@@ -1,22 +1,23 @@
 import {
-  advancedPinCount, BoardRefs, boardPins, catalogDefinitionFor, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec,
+  cornerHole, cornerName, mountingChoices, advancedPinCount, BoardRefs, boardPins, catalogDefinitionFor, CUSTOM_PART_ID, customPartDefinition, customPartShape, type CustomPartSpec,
   fileVersionFor, GridPos, isSolderPath, isValidRef, keptPinNames, MAX_CUSTOM_PART_SIDE, MAX_DESCRIPTION_LENGTH, MAX_PIN_NAME_LENGTH, partPins,
   pinName, type PinNames, pluggedParts, ProjectFile, readCustomPart, readDescription, type SavedAdvancedComponent, SavedCustomIc, SavedWire,
-  shapedPartSpec, isModulePart, isInWorkspace, isOnBoard, MAX_OFF_BOARD_SPACE, offBoardSpace, resizedPlaces, straddlesEdge, wirePoints,
+  shapedPartSpec, boardMountings, isInWorkspace, isOnBoard, MAX_OFF_BOARD_SPACE, offBoardSpace, resizedPlaces, straddlesEdge, wirePoints,
 } from "./editor";
 import {findPart, icEntry, noSuchPart} from "./parts";
 import {findPin, pinsByRef} from "./expected-nets";
 import {EditOp, Op} from "./edit-ops";
 import {offBoard, outsideSpace, plural, sameHole, showHole, toGridPos} from "./text";
 import {
-  ensureComponentIds, includeRequiredComponents, placedPartPlan, type RequiredPart, requiredPartName, type SavedBuildItem, schematicInStep,
-  withSchematic,
+  ensureComponentIds, includeRequiredComponents, placedPartPlan, planForLayout, type RequiredPart, requiredPartName, type SavedBuildItem, schematicInStep,
+  getComponentDefinition, SMD_PACKAGES, smdPadsFit, withSchematic,
 } from "./editor";
 import {OpError} from "./edit-error";
+import {resolveAppearance} from "./board-appearance";
 import {editSchematic, syncPlacedSymbols, updatePlannedSymbol} from "./edit-schematic";
 import {
   breadboardHole, breadboardHoleName, breadboardShape, breadboardStripAt, hasHole, isBreadboardSize, placedEntries, type PlacedEntry,
-  resizedBreadboard,
+  NEW_WIRE_WIDTH, resizedBreadboard,
 } from "./editor";
 
 // edit_project's operations (edit-ops.ts): small changes to a project (add a part, route a wire,
@@ -82,10 +83,18 @@ export function applyEdits(project: ProjectFile, ops: EditOp[], other?: OtherLay
 
 // Each op says what it did, in words.
 function applyOne(project: ProjectFile, op: EditOp, placed: Set<string>): string {
+  if ((op.op === "add_part" || op.op === "update_part") && op.side !== undefined) {
+    if (op.mounting !== undefined && op.mounting !== op.side) {
+      throw new OpError("Header `side` and `mounting` must match when both are given.");
+    }
+    const {side, ...part} = op;
+    op = {...part, mounting: side};
+  }
   switch (op.op) {
     case "add_part": return addPart(project, op, placed);
     case "update_part": {
       if (project.schematic && plannedPart(project, op.ref)) {
+        if (op.mounting) throw new OpError("Set mounting when placing the part on the board.");
         const newRef = op.newRef === undefined ? undefined : claimRef(project, op.newRef, "", op.ref.trim());
         return updatePlannedSymbol(project, op, newRef);
       }
@@ -171,12 +180,40 @@ const plannedWhere = (part: PlannedPart) =>
 const plannedPart = (project: ProjectFile, ref: string) =>
   plannedParts(project).find(part => part.ref.toUpperCase() === ref.trim().toUpperCase());
 
+function setMounting(project: ProjectFile, ref: string, mounting: Op<"add_part">["mounting"]) {
+  if (!mounting) return;
+  const found = findRef(project, ref);
+  if (project.board.type === "breadboard" || found.kind === "standard-component" || !isOnBoard(project.board, found.entry.at)
+      || !mountingChoices(found.entry).includes(mounting)) {
+    throw new OpError(`Mounting "${mounting}" doesn't apply to ${ref} here. Use top or bottom for a header, socket or direct for a DIP, or headers, removable or wire-legs for a module.`);
+  }
+  if (mounting === "bottom") {
+    const plugged = pluggedParts(project);
+    if (plugged.has(ref) || [...plugged.values()].some(headers => headers.includes(ref))) {
+      throw new OpError(`Unplug the parts sharing ${ref} before changing its mounting side.`);
+    }
+  }
+  if (mounting === "top") delete found.entry.mounting;
+  else found.entry.mounting = mounting;
+}
+
+function checkCornerMount(project: ProjectFile, entry: SavedAdvancedComponent) {
+  const {board} = project;
+  if (entry.custom || !catalogDefinitionFor(entry)?.spacerHeightMm) throw new OpError("Only M3 spacers can use corner mounts.");
+  if (board.type === "breadboard" || !board.appearance?.mounting || !cornerHole(board, entry.at)) {
+    throw new OpError("Choose a corner of a perfboard or stripboard with mounting holes enabled.");
+  }
+  if (project.placedAdvancedComponents.some(p => p !== entry && p.cornerMount && sameHole(p.at, entry.at))) {
+    throw new OpError(`${cornerName(entry.at)} is already in use.`);
+  }
+}
+
 // Places a part: given by `part`, `custom` or `chip`, or, for a ref the project plans but the board
 // hasn't yet, as it's planned (then it's that part: they share its identity).
 function addPart(project: ProjectFile, op: Op<"add_part">, placed: Set<string>): string {
   const planned = op.ref !== undefined ? plannedPart(project, op.ref) : undefined;
   if (!planned) return addGivenPart(project, op, placed);
-  const plan = planned.part;
+  const plan = planForLayout(planned.part, project.board.type === "breadboard");
   const asPlanned = op.part === undefined && op.custom === undefined && op.chip === undefined;
   placingPlannedRef = planned.ref;
   let said: string;
@@ -232,7 +269,26 @@ function placePlanned(project: ProjectFile, op: Op<"add_part">, plan: RequiredPa
   return said;
 }
 
+// A surface-mount part's pads: the board's own holes (not off it, nor on a breadboard, which has
+// none), as far apart as its package says, in a row or a column.
+function checkSmdPads(project: ProjectFile, id: string, from: GridPos, to: GridPos) {
+  const def = getComponentDefinition(id);
+  if (!def?.smd) return;
+  const pkg = SMD_PACKAGES[def.smd];
+  if (project.board.type === "breadboard") {
+    throw new OpError(`${id} is a surface-mount part, which can't go on a breadboard${def.throughHole ? `: add "${def.throughHole}" here instead, with the same ref` : ""}.`);
+  }
+  if (!isOnBoard(project.board, from) || !isOnBoard(project.board, to)) {
+    throw new OpError(`${id} is a surface-mount part, soldered to the board's own pads: put \`from\` and \`to\` on the board.`);
+  }
+  if (!smdPadsFit(pkg, from, to)) {
+    const apart = pkg.span === 1 ? "neighbouring holes" : `holes ${pkg.span} apart`;
+    throw new OpError(`${id} is a surface-mount part: \`from\` and \`to\` are the holes whose pads it bridges, ${apart} in a row or a column.`);
+  }
+}
+
 function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<string>): string {
+  if (op.cornerMount && (!op.part || findPart(op.part)?.kind !== "advanced-component")) throw new OpError("Only M3 spacers can use corner mounts.");
   const given = [op.part, op.custom, op.chip].filter(field => field !== undefined).length;
   if (given !== 1) {
     throw new OpError("Give one of `part` (a catalog id, or the name of a custom part or chip the project has), `custom` (a new part of your own) or `chip` (a new chip or dev board of your own).");
@@ -255,11 +311,13 @@ function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<stri
     if (!op.from || !op.to) throw new OpError(`${part.id} is a two-lead part: give \`from\` and \`to\`, the holes of its two leads.`);
     checkPlace(project, op.from, "`from`");
     checkPlace(project, op.to, "`to`");
+    checkSmdPads(project, part.id, toGridPos(op.from), toGridPos(op.to));
     const ref = claimRef(project, op.ref, part.refPrefix);
     project.placedStandardComponents.push({
       ref, definitionId: part.id, from: toGridPos(op.from), to: toGridPos(op.to),
       ...(op.value ? {value: op.value} : {}), ...(op.color ? {color: op.color} : {}),
     });
+    setMounting(project, ref, op.mounting);
     placed.add(ref);
     return `Added ${ref} (${part.name}${op.value ? ` ${op.value}` : ""}) from ${showHole(op.from)} to ${showHole(op.to)}${whereItIs(project, ref)}.`;
   }
@@ -268,17 +326,24 @@ function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<stri
   if (part.kind === "advanced-component") {
     if (!part.sizable) notFor(`${part.id} (not a pin block)`, op, ["rows", "cols"]);
     const ref = claimRef(project, op.ref, part.refPrefix);
-    project.placedAdvancedComponents.push({
+    const entry: SavedAdvancedComponent = {
       ref, definitionId: part.id, at, rotation: op.rotation ?? 0, rows: op.rows ?? 1, cols: op.cols ?? 1,
       ...(op.value ? {value: op.value} : {}),
-    });
+    };
+    if (op.cornerMount) {
+      checkCornerMount(project, entry);
+      entry.cornerMount = true;
+    }
+    project.placedAdvancedComponents.push(entry);
+    setMounting(project, ref, op.mounting);
     placed.add(ref);
-    return `Added ${ref} (${part.name}${part.sizable ? `, ${op.rows ?? 1}×${op.cols ?? 1}` : ""}) at ${showHole(at)}${turned}${whereItIs(project, ref)}.`;
+    return `Added ${ref} (${part.name}${part.sizable ? `, ${op.rows ?? 1}×${op.cols ?? 1}` : ""}) at ${entry.cornerMount ? cornerName(at) : showHole(at)}${turned}${whereItIs(project, ref)}.`;
   }
 
   notFor("a chip", op, ["rows", "cols", "value"]);
   const ref = claimRef(project, op.ref, "U");
   project.placedIcs.push(icEntry(part, at, op.rotation ?? 0, ref));
+  setMounting(project, ref, op.mounting);
   placed.add(ref);
   return `Added ${ref} (${part.name}) with its top-left pin at ${showHole(at)}${turned}${whereItIs(project, ref)}.`;
 }
@@ -287,7 +352,7 @@ function addGivenPart(project: ProjectFile, op: Op<"add_part">, placed: Set<stri
 function placedBy(project: ProjectFile, op: Op<"add_part">): {at: GridPos; turned: string} {
   notFor("a part placed by `at`", op, ["from", "to", "color"]);
   if (!op.at) throw new OpError("Give `at`: the hole of pin 1 (a chip's or pin block's top-left pin).");
-  checkPlace(project, op.at, "`at`");
+  if (!op.cornerMount) checkPlace(project, op.at, "`at`");
   return {at: toGridPos(op.at), turned: op.rotation ? `, turned ${op.rotation}°` : ""};
 }
 
@@ -393,6 +458,7 @@ function placeCustomPart(project: ProjectFile, op: Op<"add_part">, spec: CustomP
     ref, definitionId: CUSTOM_PART_ID, at, rotation: op.rotation ?? 0, rows: 1, cols: 1,
     ...(op.value ? {value: op.value} : {}), custom: spec,
   });
+  setMounting(project, ref, op.mounting);
   placed.add(ref);
   const shape = customPartShape(spec.shape);
   const what = shape ? `in the ${shape.name} package` : `${spec.cols}×${spec.rows} holes, ${plural(spec.pins.length, "pin")}`;
@@ -439,6 +505,7 @@ function placeChip(project: ProjectFile, op: Op<"add_part">, chip: SavedCustomIc
     widthPin: sideways ? chip.heightPin : chip.widthPin, heightPin: sideways ? chip.widthPin : chip.heightPin,
     pinDescription: {...chip.pinDescription}, ...(chip.category ? {category: chip.category} : {}),
   });
+  setMounting(project, ref, op.mounting);
   placed.add(ref);
   return `Added ${ref} (${chip.name}${isNew ? ", a new custom chip" : ""}) with its top-left pin at ${showHole(at)}${turned}${whereItIs(project, ref)}.`;
 }
@@ -453,6 +520,7 @@ function hashOf(text: string): number {
 function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<string>): string {
   const found = findRef(project, op.ref);
   const said: string[] = [];
+  if (op.cornerMount && found.kind !== "advanced-component") throw new OpError("Only M3 spacers can use corner mounts.");
   const by = op.by ?? [0, 0];
   const moved = (at: readonly number[]) => [at[0] + by[0], at[1] + by[1]];
   if (op.by && (op.at || op.from || op.to)) throw new OpError("Give `by` or new positions, not both.");
@@ -464,6 +532,7 @@ function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<str
     const to = op.to ?? moved(e.to);
     checkPlace(project, from, "`from`");
     checkPlace(project, to, "`to`");
+    if (op.by || op.from || op.to) checkSmdPads(project, e.definitionId, toGridPos(from), toGridPos(to));
     if (!sameHole(from, e.from) || !sameHole(to, e.to)) said.push(`now runs from ${showHole(from)} to ${showHole(to)}`);
     e.from = toGridPos(from);
     e.to = toGridPos(to);
@@ -476,9 +545,18 @@ function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<str
     notFor("a part placed by `at`", op, ["from", "to", "color"]);
     const e = found.entry;
     const at = op.at ?? moved(e.at);
-    checkPlace(project, at, "`at`");
-    if (!sameHole(at, e.at)) said.push(`now at ${showHole(at)}`);
+    const movedAnchor = !sameHole(at, e.at);
+    const keepDrill = found.kind === "advanced-component" && found.entry.cornerMount && !movedAnchor && op.cornerMount !== false;
+    if (!op.cornerMount && !keepDrill) checkPlace(project, at, "`at`");
     e.at = toGridPos(at);
+    if (found.kind === "advanced-component" && op.cornerMount) {
+      checkCornerMount(project, found.entry);
+      found.entry.cornerMount = true;
+      said.push(cornerName(e.at));
+    } else if (movedAnchor || (found.kind === "advanced-component" && found.entry.cornerMount && op.cornerMount === false)) {
+      if (found.kind === "advanced-component") delete found.entry.cornerMount;
+      said.push(`now at ${showHole(at)}`);
+    }
     if (op.rotation !== undefined && op.rotation !== e.rotation) {
       // A chip's widthPin and heightPin describe it as placed.
       if (found.kind === "ic" && (op.rotation - found.entry.rotation) % 180 !== 0) {
@@ -501,6 +579,10 @@ function updatePart(project: ProjectFile, op: Op<"update_part">, placed: Set<str
     }
   }
 
+  if (op.mounting) {
+    setMounting(project, found.ref, op.mounting);
+    said.push(`mounting ${op.mounting}`);
+  }
   if (op.value !== undefined && found.kind !== "ic") {
     if (op.value) found.entry.value = op.value;
     else delete found.entry.value;
@@ -625,6 +707,7 @@ function addWire(project: ProjectFile, op: Op<"add_wire">): string {
   if (op.path && (op.from || op.to)) throw new OpError("Give either `path` or `from` and `to`, not both.");
   checkSide(project, op);
   if (op.solder) return addSolderPath(project, op);
+  if (project.board.type === "breadboard" && op.width === undefined) op = {...op, width: NEW_WIRE_WIDTH.breadboard};
   if (op.path && op.via) throw new OpError("`via` goes with `from` and `to`; a `path`'s corners are wire ends instead.");
   if (op.via && op.from && op.to) return addBentWire(project, op, op.from, op.to, op.via);
   const given = op.path ?? (op.from && op.to ? [op.from, op.to] : undefined);
@@ -795,6 +878,10 @@ function setBoard(project: ProjectFile, op: Op<"set_board">): string {
   const cols = op.cols ?? board.cols;
   const rows = op.rows ?? board.rows;
   const type = op.type ?? board.type;
+  const appearance = resolveAppearance(type, op.appearance, board.appearance);
+  if (!appearance?.mounting && project.placedAdvancedComponents.some(part => part.cornerMount)) {
+    throw new OpError("Move or remove the corner spacers before disabling mounting holes.");
+  }
   const space = op.offBoardSpace ?? offBoardSpace(board);
   if (op.strips && type !== "stripboard") throw new OpError("`strips` is for a stripboard.");
   if (space > MAX_OFF_BOARD_SPACE) throw new OpError(`\`offBoardSpace\` is at most ${MAX_OFF_BOARD_SPACE} holes.`);
@@ -838,21 +925,23 @@ function setBoard(project: ProjectFile, op: Op<"set_board">): string {
     moved.push(`wires[${i}]`);
   });
 
-  const spaceEntry = space ? {offBoardSpace: space} : {};
-  // The board's own hole names, for people, go with it.
-  const names = board.holeNames ? {holeNames: board.holeNames} : {};
+  const details = {
+    cols, rows, ...(space ? {offBoardSpace: space} : {}),
+    ...(board.holeNames ? {holeNames: board.holeNames} : {}), appearance,
+  };
   if (type === "stripboard") {
     const cuts = board.type === "stripboard" ? board.cuts.filter(([c, r]) => c < cols && r < rows) : [];
-    project.board = {type, cols, rows, ...spaceEntry, ...names, strips: op.strips ?? (board.type === "stripboard" ? board.strips : "horizontal"), cuts};
+    project.board = {type, ...details, strips: op.strips ?? (board.type === "stripboard" ? board.strips : "horizontal"), cuts};
   } else {
-    project.board = {type, cols, rows, ...spaceEntry, ...names};
+    project.board = {type, ...details};
   }
   const dropped = board.type === "stripboard" && type === "perfboard" && board.cuts.length;
   const now = project.board;
   const spaceSaid = space ? ` with ${space} holes of space round it for parts off the board (columns ${-space} to ${cols + space - 1}, rows ${-space} to ${rows + space - 1})` : "";
   return `The board is now a ${now.cols}×${now.rows} ${now.type}${now.type === "stripboard" ? ` with ${now.strips} strips` : ""}${spaceSaid}.`
+    + (op.appearance === undefined ? "" : ` Board color ${appearance.color}, ${appearance.finish} finish.`)
     + `${dropped ? ` Its ${dropped} cut${dropped === 1 ? " was" : "s were"} dropped.` : ""}`
-    + `${moved.length ? ` Off the board, ${moved.join(", ")} moved with the edge${moved.length === 1 ? "" : "s"} past ${moved.length === 1 ? "it" : "them"}.` : ""}`;
+    + `${moved.length ? ` ${moved.join(", ")} moved with the board edges.` : ""}`;
 }
 
 // The breadboard's size, and the space it keeps round it for parts off it (a battery holder, a
@@ -944,11 +1033,12 @@ function setBuildOrder(project: ProjectFile, op: Op<"set_build_order">): string 
   }
   const named = new Set<string>();
   const plugged = pluggedParts(project);
+  const mounts = boardMountings(project, plugged);
   const steps = op.steps.map((step, s) => ({
     ...(step.title?.trim() ? {title: step.title.trim().slice(0, 120)} : {}),
     ...(step.note?.trim() ? {note: step.note.trim().slice(0, 2000)} : {}),
     items: step.items.map((item, i) => {
-      const saved = savedBuildItem(project, plugged, item, `steps[${s}].items[${i}]`);
+      const saved = savedBuildItem(project, plugged, mounts, item, `steps[${s}].items[${i}]`);
       const key = JSON.stringify("part" in saved || "chip" in saved ? {...saved, ref: undefined} : saved);
       if (named.has(key)) throw new OpError(`steps[${s}].items[${i}] is already in a step: name each thing once.`);
       named.add(key);
@@ -962,7 +1052,7 @@ function setBuildOrder(project: ProjectFile, op: Op<"set_build_order">): string 
 
 // A part plugged into female headers (`plugged`, by ref) goes in by being plugged in: by its ref
 // alone or as a chip, it's that.
-function savedBuildItem(project: ProjectFile, plugged: Map<string, string[]>, item: BuildItemInput, where: string): SavedBuildItem {
+function savedBuildItem(project: ProjectFile, plugged: Map<string, string[]>, mounts: ReturnType<typeof boardMountings>, item: BuildItemInput, where: string): SavedBuildItem {
   if (typeof item === "string") {
     if (item.trim().toLowerCase() === "test") return {test: true};
     const {entry} = findRef(project, item);
@@ -970,10 +1060,9 @@ function savedBuildItem(project: ProjectFile, plugged: Map<string, string[]>, it
     return plugged.has(entry.ref) ? {chip: id, ref: entry.ref} : {part: id, ref: entry.ref};
   }
   if ("chip" in item) {
-    const found = findRef(project, item.chip);
-    const {entry} = found;
-    const socketed = found.kind === "ic" && !isModulePart(found.entry.category, found.entry.name);
-    if (!socketed && !plugged.has(entry.ref)) {
+    const {entry} = findRef(project, item.chip);
+    const mount = mounts.get(entry.ref);
+    if (mount !== "socket" && mount !== "removable" && !plugged.has(entry.ref)) {
       throw new OpError(`${where}: ${entry.ref} isn't a chip that plugs into a socket, nor a part plugged into female headers; name it by its ref alone.`);
     }
     return {chip: entry.instanceId ?? entry.ref, ref: entry.ref};

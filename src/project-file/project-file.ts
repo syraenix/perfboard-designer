@@ -1,3 +1,4 @@
+import type {BoardAppearance} from "./board-appearance";
 import {GridPos} from "./grid";
 import type {CustomPartSpec} from "../parts/custom-parts";
 import type {PinNames} from "../parts/pin-names";
@@ -80,6 +81,7 @@ export interface SavedPerfboard {
   rows: number;
   offBoardSpace?: number;
   holeNames?: SavedHoleNames;
+  appearance?: BoardAppearance;
 }
 
 export interface SavedStripboard {
@@ -88,6 +90,7 @@ export interface SavedStripboard {
   rows: number;
   offBoardSpace?: number;
   holeNames?: SavedHoleNames;
+  appearance?: BoardAppearance;
   strips: StripDirection;
   // Holes where the strip is cut (drilled through). A cut splits its strip in two, and the cut
   // hole itself connects to neither side: a lead in it is connected to nothing.
@@ -184,7 +187,11 @@ export type WireSide = "top" | "bottom";
 // Every placed part has a `ref`: its reference designator (R1, C2, U1...), unique on the board
 // ignoring case. See part-refs.ts.
 
+// Optional board-only assembly detail. Older readers ignore it, as with pin names.
+export type Mounting = "socket" | "direct" | "headers" | "removable" | "wire-legs" | "top" | "bottom";
+
 export interface SavedIc {
+  mounting?: Mounting;
   instanceId?: string;
   ref: string;
   name: string;
@@ -211,6 +218,12 @@ export interface SavedStandardComponent {
 }
 
 export interface SavedAdvancedComponent {
+  // Stand a compatible module on its pin row. Omitted for flat boards.
+  upright?: true;
+  // A spacer in a mounting drill. "at" identifies the corner (see cornerIndex),
+  // but the spacer occupies no electrical hole.
+  cornerMount?: true;
+  mounting?: Mounting;
   instanceId?: string;
   ref: string;
   definitionId: string;

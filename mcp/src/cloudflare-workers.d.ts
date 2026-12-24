@@ -16,6 +16,46 @@ interface ExecutionContext {
   waitUntil(promise: Promise<unknown>): void;
 }
 
+// A D1 database (SQLite), an R2 bucket (files) and a rate limiter, as far as build posts use them
+// (build-posts/). A batch is one transaction.
+interface D1Result<T> {
+  results: T[];
+  meta: {changes?: number};
+}
+interface D1PreparedStatement {
+  bind(...values: (string | number | null)[]): D1PreparedStatement;
+  first<T>(): Promise<T | null>;
+  all<T>(): Promise<D1Result<T>>;
+  run(): Promise<D1Result<unknown>>;
+}
+interface D1Database {
+  prepare(query: string): D1PreparedStatement;
+  batch<T>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]>;
+}
+interface R2ObjectBody {
+  body: ReadableStream;
+  size: number;
+}
+interface R2Bucket {
+  get(key: string): Promise<R2ObjectBody | null>;
+  put(key: string, value: Uint8Array | string, options?: {httpMetadata?: {contentType?: string}}): Promise<unknown>;
+  // Up to 1000 at a time.
+  delete(keys: string[]): Promise<void>;
+  list(options: {prefix: string; cursor?: string}): Promise<{objects: {key: string}[]; truncated: boolean; cursor?: string}>;
+}
+interface RateLimit {
+  limit(options: {key: string}): Promise<{success: boolean}>;
+}
+
+// Cloudflare's WebSocket Hibernation API.
+declare const WebSocketPair: new () => {0: WebSocket; 1: WebSocket};
+declare class WebSocketRequestResponsePair {
+  constructor(request: string, response: string);
+}
+interface ResponseInit {
+  webSocket?: WebSocket;
+}
+
 // The little of the Workers runtime worker.ts uses. Declared here rather than taken from
 // @cloudflare/workers-types, whose globals clash with the DOM and Node types the rest of the
 // server is checked against.
@@ -26,6 +66,8 @@ declare module "cloudflare:workers" {
     };
     get<T>(key: string): Promise<T | undefined>;
     put<T>(key: string, value: T): Promise<void>;
+    delete(key: string): Promise<boolean>;
+    deleteAlarm(): Promise<void>;
     deleteAll(): Promise<void>;
     getAlarm(): Promise<number | null>;
     setAlarm(scheduledTime: number): Promise<void>;
@@ -34,6 +76,9 @@ declare module "cloudflare:workers" {
   export interface DurableObjectState {
     id: DurableObjectId;
     storage: DurableObjectStorage;
+    acceptWebSocket(socket: WebSocket): void;
+    getWebSockets(): WebSocket[];
+    setWebSocketAutoResponse(pair: WebSocketRequestResponsePair): void;
   }
 
   export abstract class DurableObject<Env = unknown> {

@@ -1,6 +1,6 @@
 import {IDot} from "../../interfaces/dot.interface";
 import {PlacedPart} from "../../interfaces/placed-part.interface";
-import {SavedAdvancedComponent} from "../../project-file/project-file";
+import {Mounting, SavedAdvancedComponent} from "../../project-file/project-file";
 import {toGridPos} from "../../project-file/grid";
 import {GridConfig} from "../../state/GridConfig";
 import {Point} from "../../interfaces/point.interface";
@@ -11,6 +11,8 @@ import {PinNames, transposedPinNames} from "../../parts/pin-names";
 
 export class PlacedAdvancedComponent implements PlacedPart {
   public ref = "";
+  public mounting?: Mounting;
+  public upright?: true;
   public instanceId: string = crypto.randomUUID();
   public value?: string;
   public rotationAngle: 0 | 90 | 180 | 270 = 0;
@@ -51,7 +53,9 @@ export class PlacedAdvancedComponent implements PlacedPart {
   private geometry(): AdvancedGeometry | undefined {
     return advancedPartGeometry({
       definitionId: this.definitionId,
-      at: toGridPos(this.anchorDot),
+      upright: this.upright,
+      cornerMount: this.anchorDot.mount ? true : undefined,
+      at: this.anchorDot.mount?.center ?? toGridPos(this.anchorDot),
       rotation: this.rotationAngle,
       rows: this.rows,
       cols: this.cols,
@@ -85,6 +89,7 @@ export class PlacedAdvancedComponent implements PlacedPart {
 
   // Pin and shaded-hole positions already account for rotation and rows/cols.
   getOccupiedPositions(): Point[] {
+    if (this.anchorDot.mount) return [this.anchorDot];
     return [...this.getPinPositions(), ...this.getShadedPositions()];
   }
 
@@ -96,12 +101,22 @@ export class PlacedAdvancedComponent implements PlacedPart {
     if (dots[0]) this.anchorDot = dots[0];
   }
 
+  // A preview uses the same physical position as the placed part.
+  previewEntry(): SavedAdvancedComponent {
+    const entry = this.serialize();
+    if (this.anchorDot.mount) entry.at = this.anchorDot.mount.center;
+    return entry;
+  }
+
   serialize(): SavedAdvancedComponent {
     return {
       ref: this.ref,
       instanceId: this.instanceId,
+      ...(this.upright ? {upright: true} : {}),
+      ...(this.mounting ? {mounting: this.mounting} : {}),
       definitionId: this.definitionId,
-      at: toGridPos(this.anchorDot),
+      at: this.anchorDot.mount?.corner ?? toGridPos(this.anchorDot),
+      ...(this.anchorDot.mount ? {cornerMount: true} : {}),
       rotation: this.rotationAngle,
       rows: this.rows,
       cols: this.cols,

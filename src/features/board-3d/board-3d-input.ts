@@ -13,7 +13,8 @@ import {boardDoubleClick, boardMouseDown, listenForBoardDrags, openContextMenuAt
 import {attachTouchInput} from "../board-touch";
 import {attachHover, hoverAt} from "../hover";
 import {hideBoardMenus} from "../board-menus";
-import {isDragging} from "../component-drag";
+import {spacerMountAt} from "../spacer-mounts";
+import {draggedSpacer, isDragging} from "../component-drag";
 import {wireDragFrom} from "../wire-drag";
 import {isReshaping} from "../wire-reshape";
 import {isBoxSelecting} from "../box-select";
@@ -186,8 +187,9 @@ function aimAt(pick: BoardPick): Point {
 }
 
 // The part seen under the pointer at each point it was mapped to (the last few), so the flat
-// board's hit tests find a part only where it's seen (findPartAt asks seenPartAt): none from below
-// the board, whose parts are on its other side, none on the board beside a part.
+// board's hit tests find a part only where it's seen (findPartAt asks seenPartAt): from below the
+// board only the surface-mount parts there, the rest being on its other side, and none on the board
+// beside a part.
 const seenAt = new Map<string, string | undefined>();
 const SEEN_KEPT = 64;
 
@@ -213,6 +215,12 @@ function toDrawing(e: MouseEvent): Point {
     return FAR;
   }
   if (isDragging() && press) {
+    // A tall spacer can be grabbed well above the board. Aiming at a visible
+    // corner drill should snap the stud there, regardless of the grab height.
+    if (draggedSpacer()) {
+      const face = view.boardPointAt(e.clientX, e.clientY);
+      if (face && spacerMountAt(face.x, face.y)) return face;
+    }
     const plane = view.boardPointAt(e.clientX, e.clientY, press.height);
     if (plane) lastDragPoint = {x: press.point.x + plane.x - press.plane.x, y: press.point.y + plane.y - press.plane.y};
     return lastDragPoint;

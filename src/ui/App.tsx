@@ -3,6 +3,7 @@ import {startEditor} from "../features/editor";
 import {ToolState} from "../state/ToolState";
 import {IconSprite} from "./components/Icon";
 import {AppHeader} from "./header/AppHeader";
+import {Assistant} from "./assistant/Assistant";
 import {ToolRail} from "./sidebar/ToolRail";
 import {ToolsSidebar} from "./sidebar/ToolsSidebar";
 import {BoardWorkspace} from "./board/BoardWorkspace";
@@ -10,8 +11,9 @@ import {BoardMenus} from "./board/BoardMenus";
 import {NetsSidebar} from "./nets/NetsSidebar";
 import {MobileNav} from "./mobile/MobileNav";
 import {Dialogs} from "./dialogs/Dialogs";
-import {showDemoVideoOnFirstVisit} from "./dialogs/DemoVideoDialog";
+import {showWelcome} from "./dialogs/SignInDialog";
 import {offerDiscordInvite} from "./dialogs/DiscordInviteDialog";
+import {openFromAddress} from "./posts/open-from-address";
 import {layoutStore, setFocusMode, setSheet, toggleFocusMode} from "./layout/layout-store";
 import {ProjectFileDrop} from "./layout/ProjectFileDrop";
 import {useStore} from "./lib/store";
@@ -32,11 +34,13 @@ import {SchematicWorkspace} from "./schematic/SchematicWorkspace";
 // as the core keeps its canvas: it's hidden while the schematic shows alone.
 export function App() {
   useEffect(startEditor, []);
-  useEffect(showDemoVideoOnFirstVisit, []);
+  // Before the welcome, which waits for another visit when a dialog is open.
+  useEffect(openFromAddress, []);
+  useEffect(showWelcome, []);
   useEffect(offerDiscordInvite, []);
   const focusMode = useStore(layoutStore, layout => layout.focusMode);
   useFocusMode(focusMode);
-  usePhoneSheets();
+  useToolSheets();
   const layout = useShownLayout();
   const focus = useEditor(() => WorkspaceState.focus);
 
@@ -50,6 +54,7 @@ export function App() {
         <ToolsSidebar/>
         {layout !== "board" && <SchematicWorkspace focused={layout === "split" && focus === "schematic"}/>}
         <BoardWorkspace hidden={layout === "schematic"} focused={layout === "split" && focus === "board"}/>
+        {!!__PERFBOARD_AI_URL__ && <Assistant/>}
         <NetsSidebar/>
       </main>
       <MobileNav/>
@@ -80,16 +85,15 @@ function useFocusMode(on: boolean) {
   }, [on]);
 }
 
-// On a phone, picking a tool or a part closes the sheet it was picked in, so the next tap lands on
-// the board (or the schematic); so does a part armed from elsewhere (saving a new custom module arms
-// it), and switching sides. Turning the phone layout on or off closes it too. (Only a phone opens
-// sheets.)
-function usePhoneSheets() {
+// Clear temporary panels when a tool is picked, the other drawing takes focus or the
+// layout changes. The next click or tap should land on the drawing.
+function useToolSheets() {
   const phone = usePhoneLayout();
   const tool = useEditor(() => ToolState.active);
   const schematicTool = useEditor(() => SchematicState.tool.kind === "select" ? "select" : SchematicState.tool);
   const layout = useEditor(() => WorkspaceState.layout);
-  useEffect(() => setSheet(undefined), [phone, tool, schematicTool, layout]);
+  const focus = useEditor(() => WorkspaceState.focus);
+  useEffect(() => setSheet(undefined), [phone, tool, schematicTool, layout, focus]);
 }
 
 // What's shown: the schematic, the board, or both side by side, which a phone hasn't room for: it

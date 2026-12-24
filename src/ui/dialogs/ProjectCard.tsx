@@ -15,6 +15,7 @@ import {cx} from "../lib/class-names";
 import type {ProjectsMode} from "./ProjectsDialog";
 import {inAccount, liveLinkOf} from "../../features/account/account";
 import {keepInAccount} from "../../features/account/account-sync";
+import {tell} from "../../features/ask-dialog";
 import {AccountState} from "../../state/AccountState";
 import {useEditor} from "../hooks/use-editor";
 
@@ -45,7 +46,7 @@ function readStoredFile(id: string): ProjectFile | undefined {
 // it's edited.
 const readFiles = new Map<string, {updatedAt: number; file?: ProjectFile}>();
 
-function storedFile(project: StoredProject): ProjectFile | undefined {
+export function storedFile(project: StoredProject): ProjectFile | undefined {
   const cached = readFiles.get(project.id);
   if (cached?.updatedAt === project.updatedAt) return cached.file;
   const file = readStoredFile(project.id);
@@ -86,9 +87,11 @@ interface ProjectCardProps {
   onChanged: () => void;
   // The project was opened: the dialog's work is done.
   onOpened: () => void;
+  // The account holds as many projects as it may: Keep in account says so instead (accountRoom()).
+  accountLimit?: number;
 }
 
-export function ProjectCard({project, isOpen, mode, setMode, menuOpen, onToggleMenu, onChanged, onOpened}: ProjectCardProps) {
+export function ProjectCard({project, isOpen, mode, setMode, menuOpen, onToggleMenu, onChanged, onOpened, accountLimit}: ProjectCardProps) {
   const file = storedFile(project);
   const renaming = mode.kind === "rename" && mode.id === project.id;
   const confirmingDelete = mode.kind === "confirm-delete" && mode.id === project.id;
@@ -155,7 +158,11 @@ export function ProjectCard({project, isOpen, mode, setMode, menuOpen, onToggleM
           onChanged();
         })}/>
         <CardMenuItem icon="⤓" label="Download file" onClick={fromMenu(download)}/>
-        {signedIn && !kept && <CardMenuItem icon="☁" label="Keep in account" onClick={fromMenu(() => {
+        {signedIn && !kept && <CardMenuItem icon="☁" label="Keep in account" muted={!!accountLimit} onClick={fromMenu(() => {
+          if (accountLimit) {
+            void tell("Your account is full", `It holds up to ${accountLimit} projects. To keep this one there too, delete projects you no longer need, then choose Keep in account again.`);
+            return;
+          }
           keepInAccount(project.id);
           onChanged();
         })}/>}
@@ -173,15 +180,16 @@ export function ProjectCard({project, isOpen, mode, setMode, menuOpen, onToggleM
   );
 }
 
-function CardMenuItem({icon, label, className, onClick}: {icon: string; label: string; className?: string; onClick: () => void}) {
+// `muted`: looks unavailable, but still clicks, to say why it can't be done.
+function CardMenuItem({icon, label, className, muted, onClick}: {icon: string; label: string; className?: string; muted?: boolean; onClick: () => void}) {
   return (
-    <button role="menuitem" className={className} onClick={onClick}>
+    <button role="menuitem" className={cx(className, muted && "is-muted")} aria-disabled={muted || undefined} onClick={onClick}>
       <span className="project-menu-icon">{icon}</span>{label}
     </button>
   );
 }
 
-function ProjectThumbnail({file}: {file: ProjectFile}) {
+export function ProjectThumbnail({file}: {file: ProjectFile}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (canvas.current) drawProjectThumbnail(canvas.current, layoutProject(file, initialLayout(file)));
@@ -228,7 +236,7 @@ function DeleteConfirmation({name, hasShortLinks, inAccount, onCancel, onDelete}
       <strong>Delete "{name}"?</strong>
       <span className="project-confirm-note">
         {inAccount ? "It will be removed from this browser and your account for good, and its live link stops working." : "It will be removed from this browser for good."}
-        {hasShortLinks && " Its short links keep working, but this browser's list of them goes too: copy any you still need first."}
+        {hasShortLinks && " Its snapshot links keep working, but this browser's list of them goes too: copy any you still need first."}
       </span>
       <div className="project-confirm-actions">
         <button ref={cancel} className="btn" onClick={onCancel}>Cancel</button>
